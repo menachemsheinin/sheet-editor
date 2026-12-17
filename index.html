@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>עורך גיליונות לאדריכלות</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d2127">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<div class="menubar" id="menubar">
+  <span class="logo">▦ גיליון</span>
+  <span class="m" data-menu="file">קובץ</span>
+  <span class="m" data-menu="edit">עריכה</span>
+  <span class="m" data-menu="view">תצוגה</span>
+  <span class="m" data-menu="help">עזרה</span>
+  <span class="spacer"></span>
+  <span class="docname" id="docName">גיליון 1 · נשמר אוטומטית</span>
+  <button class="btn" id="btnExport" title="ייצוא ל-PDF, JPG או PNG">ייצוא…</button>
+</div>
+
+<div class="optbar">
+  <button class="btn outline" id="btnPage">▭ גודל עמוד: <b id="pgLbl"></b> ▾</button>
+  <div class="sep"></div>
+  <span class="info" id="pgInfo"></span>
+  <div class="sep"></div>
+  <button class="ibtn" id="btnAddImg" title="הוספת תמונה או שרטוט PDF" aria-label="הוספת תמונה או שרטוט PDF"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="14" rx="2.2"/><circle cx="7.6" cy="8.6" r="1.4"/><path d="M3.5 15.5l4-4 3.2 3.2 2.3-2.3 4 4"/><path d="M19.5 3v6M16.5 6h6" stroke-width="1.8"/></svg></button>
+  <button class="ibtn" id="btnShapes" title="הוספת צורות: קווים, חיצים, מלבנים ועוד" aria-label="הוספת צורות"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="9" height="9" rx="1.6"/><circle cx="16.5" cy="15.5" r="5"/><path d="M5 21l3.5-6 3.5 6z" stroke-width="1.5"/></svg></button>
+  <button class="ibtn" id="btnFmt" title="דגימת סגנון עיצוב: דוגמים סגנון מהאלמנט הנבחר ומחילים אותו על אלמנטים אחרים (נשאר פעיל להחלה על כמה אלמנטים ברצף · Esc או לחיצה חוזרת לסיום). קיצורים: Ctrl+Alt+C העתקת סגנון, Ctrl+Alt+V הדבקת סגנון" aria-label="דגימת סגנון עיצוב"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="13" height="6" rx="1.6"/><path d="M17 6h2.5a1 1 0 011 1v4a1 1 0 01-1 1H12v3"/><rect x="10" y="15" width="4" height="6.5" rx="1.2"/></svg></button>
+  <button class="ibtn" id="btnAddText" title="הוספת תיבת טקסט (T) · Esc חוזר לבחירה" aria-label="הוספת תיבת טקסט (T)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6V4.5h14V6M12 4.5V19M9 19h6"/></svg></button>
+  <div class="seg" id="modeSeg" style="display:none"><button data-m="frame">מסגרת</button><button data-m="content">תוכן</button></div>
+  <span class="spacer"></span>
+  <label class="chk" title="הצמדה לקווי עזר, לשוליים ולאובייקטים אחרים (Alt בזמן גרירה = זמנית כבוי)"><input type="checkbox" id="optSnap"> הצמדה</label>
+  <label class="chk" title="אורתו (F8): ציור ועריכת קווים בזוויות של 90° בלבד. Shift בזמן ציור = היפוך זמני"><input type="checkbox" id="optOrtho"> אורתו</label>
+  <label class="chk"><input type="checkbox" id="optMargin"> שוליים</label>
+  <label class="chk"><input type="checkbox" id="optGuides"> קווי עזר</label>
+  <button class="ibtn" id="btnDim" title="קו מידה בין שני קווי עזר – מציג את המרחק במציאות לפי הקנ״מ" aria-label="קו מידה בין שני קווי עזר – מציג את המרחק במציאות לפי הקנ״מ"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8v8M20 8v8M4 12h16"/><path d="M7.5 9.5L4 12l3.5 2.5M16.5 9.5L20 12l-3.5 2.5"/></svg></button>
+</div>
+
+<div class="main">
+  <div class="lypanel">
+    <div class="pnl" style="flex:1;min-height:0">
+      <h4>שכבות</h4>
+      <div class="lyctl"><label>מיזוג</label><button class="ddbtn" id="lyBlend"></button></div>
+      <div class="lyctl"><label>שקיפות</label><input id="lyOpR" type="range" min="0" max="100" step="1"><input id="lyOp" type="number" min="0" max="100" step="1"><span>%</span></div>
+      <div class="layers" id="layers"></div>
+      <div class="lyfoot"><button id="lyUp" title="הבא קדימה">▲</button><button id="lyDown" title="שלח אחורה">▼</button><button id="lyGroup" title="קיבוץ (Ctrl+G)">קבץ</button><button id="lyUngroup" title="פירוק קבוצה (Ctrl+Shift+G)">פרק</button><button id="lyLock" title="נעילה / ביטול נעילה">🔒</button><button id="lyDup" title="שכפול (Ctrl+D)">⧉</button><button id="lyDel" title="מחיקה (Delete)">✕</button></div>
+    </div>
+    <a class="brand" href="guide.html#about" target="_blank" title="עורך גיליונות לאדריכלות · אודות"><img src="icons/logo.png" alt="Sheinin Architects"></a>
+  </div>
+  <div class="tools" id="tools" style="display:none"></div>
+
+  <div class="stage">
+    <canvas id="rulerH"></canvas>
+    <div class="corner" id="corner"></div>
+    <div class="canvas" id="canvas">
+      <div id="world"><div id="page"><div id="margin"></div></div></div>
+      <div id="sel"></div>
+      <div id="smart"></div>
+      <div id="guides"></div>
+      <div class="dropmsg">שחררו כאן להוספה לגיליון</div>
+    </div>
+    <canvas id="rulerV"></canvas>
+  </div>
+
+  <div class="panels">
+    <div class="pnl">
+      <h4 id="propHead">גיליון</h4>
+      <div id="sheetInfo" class="pbody">
+        <div class="kv"><span>גודל</span><b id="pSize"></b></div>
+        <div class="kv"><span>כיוון</span><b id="pOri"></b></div>
+        <div class="kv"><span>שוליים</span><b id="pMargin"></b></div>
+        <div class="kv"><span>יחידות</span><b id="pUnit"></b></div>
+        <button class="btn outline" id="btnPage2" style="width:100%;margin-top:4px">שינוי גודל עמוד…</button>
+        <div class="note"><b>הוספת תמונה:</b> גרירה מהסייר לגיליון, הדבקה (Ctrl+V), או הכפתור "הוספת תמונה".<br><b>קווי עזר:</b> גררו מהסרגל; גרירה בחזרה אל הסרגל מוחקת.</div>
+      </div>
+      <div id="objProps" style="display:none"></div>
+      <div id="multiProps" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<div class="status">
+  <span>גיליון: <b id="stSize"></b></span>
+  <span>סמן: <b id="stPos">— , —</b></span>
+  <span class="spacer"></span>
+  <button class="btn outline" id="btnFit" style="padding:0 10px;height:20px">התאם לחלון</button>
+  <span><input type="range" id="zoom" min="0" max="1000" value="500"> <b id="zv" title="לחיצה כפולה: 100%"></b></span>
+</div>
+
+<div id="gtip"></div>
+<div id="toast"></div>
+<input type="file" id="filePick" accept="image/*,application/pdf,.pdf" multiple hidden>
+
+<div class="modal" id="mPage"><div class="dlg">
+  <h3><span>גודל עמוד</span><span class="x" id="mClose">✕</span></h3>
+  <div class="bd">
+    <div class="cards" id="cards"></div>
+    <div class="row"><label>רוחב</label><input id="pw" type="number" step="any" min="1"><span class="u" data-unit></span>
+      <label style="width:44px">גובה</label><input id="ph" type="number" step="any" min="1"><span class="u" data-unit></span></div>
+    <div class="row"><label>כיוון</label><div class="seg" id="ori"><button data-o="l">לרוחב</button><button data-o="p">לאורך</button></div>
+      <label style="width:50px;margin-inline-start:12px">יחידות</label><select id="unit" style="flex:0 0 90px"><option value="mm">מ״מ</option><option value="cm">ס״מ</option><option value="in">אינץ׳</option></select></div>
+    <div class="row"><label>שוליים</label><input id="pm" type="number" step="any" min="0"><span class="u" data-unit></span></div>
+    <div class="row"><label>רקע</label><div class="colors" id="bgs"></div></div>
+  </div>
+  <div class="ft"><button class="btn" id="mOk">אישור</button><button class="btn outline" id="mCancel">ביטול</button></div>
+</div></div>
+
+
+<div class="modal" id="mLine"><div class="dlg" style="width:660px">
+  <h3><span>סגנונות קו</span><span class="x" id="lsClose">✕</span></h3>
+  <div class="bd" style="display:flex;gap:14px;min-height:300px">
+    <div id="lsList" class="lslist"></div>
+    <div style="flex:1;min-width:0" id="lsEdit">
+      <div class="row"><label>שם</label><input id="lsName" type="text" class="txt"></div>
+      <div class="row"><label>קצוות</label><div class="seg" id="lsCap"><button data-cap="butt">שטוח</button><button data-cap="round">עגול</button><button data-cap="square">מרובע</button></div></div>
+      <div style="color:var(--mut);margin:6px 0">תבנית חוזרת (בנקודות, pt): קטע ואחריו רווח</div>
+      <div id="lsPairs"></div>
+      <button class="mini" id="lsAddPair">＋ הוסף קטע + רווח</button>
+      <div class="row" style="margin-top:12px"><label>תצוגה</label><div id="lsPrev" class="lsprev"></div></div>
+      <div class="row"><label>עובי לדוגמה</label><input id="lsW" type="number" min="0.25" step="0.25" value="2" style="flex:0 0 70px"><span class="u">pt</span></div>
+      <div class="note" id="lsNote"></div>
+    </div>
+  </div>
+  <div class="ft"><button class="btn outline" id="lsNew">＋ סגנון חדש</button><button class="btn outline" id="lsDup">שכפול</button><button class="btn outline" id="lsDel">מחיקה</button><span class="spacer"></span><button class="btn" id="lsDone">סיום</button></div>
+</div></div>
+
+<script src="lib/pdf.min.js"></script>
+<script src="lib/pdf-lib.min.js"></script>
+<script src="js/doc.js"></script>
+<script src="js/view.js"></script>
+<script src="js/items.js"></script>
+<script src="js/controls.js"></script>
+<script src="js/props.js"></script>
+<script src="js/layers.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/fonts.js"></script>
+<script src="js/text.js"></script>
+<script src="js/shapes.js"></script>
+<script src="js/pathtool.js"></script>
+<script src="js/arch.js"></script>
+<script src="js/align.js"></script>
+<script src="js/palette.js"></script>
+<script src="js/dims.js"></script>
+<script src="js/file.js"></script>
+<script src="js/colorfx.js"></script>
+<script src="js/paint.js"></script>
+<script src="js/imged.js"></script>
+<script src="js/ctxmenu.js"></script>
+<script src="js/fmtpaint.js"></script>
+<script src="js/flatten.js"></script>
+<script src="js/export.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/version.js"></script>
+<script src="js/welcome.js"></script>
+<script>if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(function () {});</script>
+</body>
+</html>

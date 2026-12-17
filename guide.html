@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>מדריך – עורך גיליונות לאדריכלות</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<style>
+@font-face{font-family:'Heebo';font-weight:400;src:url(fonts/heebo-hebrew-400-normal.woff2) format('woff2');unicode-range:U+0590-05FF,U+200C-2010,U+20AA}
+@font-face{font-family:'Heebo';font-weight:700;src:url(fonts/heebo-hebrew-700-normal.woff2) format('woff2');unicode-range:U+0590-05FF,U+200C-2010,U+20AA}
+:root{--bg:#f5f5f2;--card:#fff;--txt:#1d2127;--mut:#5d6570;--acc:#2f6fdb;--hair:#dcdcd6}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.7 'Heebo','Segoe UI',Arial,sans-serif;color:var(--txt);background:var(--bg)}
+header{background:#1d2127;color:#fff;padding:28px 20px}
+header .in,main{max-width:860px;margin:0 auto}
+header h1{margin:0 0 4px;font-size:28px}header p{margin:0;color:#b9c0c9}
+nav{background:var(--card);border-bottom:1px solid var(--hair);position:sticky;top:0;z-index:5}
+nav .in{max-width:860px;margin:0 auto;display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 20px}
+nav a{color:var(--acc);text-decoration:none;font-size:14px}nav a:hover{text-decoration:underline}
+main{padding:10px 20px 60px}
+section{background:var(--card);border:1px solid var(--hair);border-radius:10px;padding:6px 22px 14px;margin:18px 0}
+h2{font-size:21px;margin:16px 0 6px;color:var(--acc)}h3{font-size:16px;margin:14px 0 2px}
+p,li{margin:6px 0}ul,ol{padding-inline-start:22px}
+kbd{display:inline-block;background:#eef0f3;border:1px solid #c9ced6;border-bottom-width:2px;border-radius:4px;padding:0 6px;font:13px/1.5 Consolas,monospace;direction:ltr;unicode-bidi:isolate}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px solid var(--hair);padding:5px 8px;text-align:start;vertical-align:top}th{color:var(--mut);font-weight:700}
+.tip{background:#eef5ff;border-inline-start:4px solid var(--acc);padding:8px 12px;border-radius:6px;margin:10px 0}
+.warn{background:#fff5e5;border-inline-start:4px solid #e08a00;padding:8px 12px;border-radius:6px;margin:10px 0}
+a{color:var(--acc)}small{color:var(--mut)}
+</style>
+</head>
+<body>
+<header><div class="in"><img src="icons/logo.png" alt="" style="float:inline-end;height:64px;background:#f5f5f2;border-radius:8px;padding:6px 10px"><h1>▦ עורך גיליונות לאדריכלות</h1><p>מדריך למשתמש · גרסה <span id="ver"></span> · נוצר ע"י אדריכל מנחם שיינין באמצעות Claude Code</p></div></header>
+<nav><div class="in"><a href="#start">התחלה מהירה</a><a href="#images">תמונות ו-PDF</a><a href="#text">טקסט</a><a href="#shapes">צורות וקווים</a><a href="#arrange">סידור</a><a href="#imged">עריכת תמונה</a><a href="#style">סגנון ופלטה</a><a href="#size">גודל קובץ</a><a href="#export">ייצוא ושמירה</a><a href="#keys">קיצורים</a><a href="#about">אודות</a></div></nav>
+<main>
+
+<section id="start"><h2>התחלה מהירה</h2>
+<ol>
+<li><b>גודל הגיליון:</b> לחצו על "גודל עמוד" בסרגל העליון ובחרו A0–A4 או גודל מותאם, לאורך או לרוחב.</li>
+<li><b>הוספת תוכן:</b> גררו תמונות או קובצי PDF אל הגיליון (או Ctrl+I, או כפתור התמונה). ניתן גם להדביק מהלוח (Ctrl+V).</li>
+<li><b>עיצוב:</b> בחרו אלמנט לחיצה עליו, והפאנל הימני יציג את המאפיינים שלו. גררו להזזה, משכו את הידיות לשינוי גודל, ופינות המסגרת מסובבות.</li>
+<li><b>שמירה:</b> העבודה נשמרת אוטומטית בדפדפן, אך <b>שמרו קובץ גיבוי</b> (קובץ ← שמירה, Ctrl+S) – ראו "ייצוא ושמירה".</li>
+<li><b>הגשה:</b> לחצו "ייצוא…" ובחרו PDF, JPG או PNG.</li>
+</ol>
+<div class="warn">גרסה ראשונה ללא בקרת איכות מעמיקה – ייתכנו באגים. שמרו קובץ בקביעות, ובצעו הדפסת ניסיון לפני ההגשה (ראו "אודות").</div>
+<div class="tip">הכול נעשה במחשב שלכם. הקבצים והתמונות לא נשלחים לשום שרת.</div>
+</section>
+
+<section id="images"><h2>תמונות ושרטוטי PDF</h2>
+<ul>
+<li><b>מודל מסגרת ותוכן:</b> כל תמונה יושבת בתוך מסגרת. מצב "מסגרת" מזיז ומשנה את המסגרת (חיתוך), ומצב "תוכן" (לחיצה כפולה, או Enter) מזיז ומסובב את התמונה בתוך המסגרת. סיבוב של 90° וכפתורי "מלא מסגרת" / "התאם תוכן למסגרת" נמצאים בתפריט "עריכה".</li>
+<li><b>שרטוטי PDF</b> נשמרים כוקטור, חדים בכל הגדלה ובקנה מידה מדויק. אפשר להגדיר את קנה המידה המקורי ולהציג סרגל קנ״מ וחץ צפון.</li>
+<li><b>צבע רקע, מסגרת, שקיפות ומצבי מיזוג</b> זמינים לכל אלמנט.</li>
+<li><b>הצמדה:</b> קווי עזר (גוררים מהסרגל), שוליים ואלמנטים סמוכים. Alt בזמן גרירה מכבה את ההצמדה זמנית.</li>
+<li><b>אלמנטים חופפים:</b> קליק ימני מציג את כל האלמנטים בנקודה ומאפשר לבחור אחד מהם. לחיצה בתוך אלמנט שכבר נבחר משאירה אותו נבחר.</li>
+</ul></section>
+
+<section id="text"><h2>טקסט</h2>
+<ul>
+<li>מקש <kbd>T</kbd> או כפתור הטקסט, ואז לחיצה או גרירה על הגיליון. לחיצה כפולה על תיבה קיימת פותחת עריכה.</li>
+<li><b>עיצוב מקומי:</b> בזמן עריכה, סמנו אותיות או מילים ושנו גודל, צבע, גופן, מודגש, נטוי, קו תחתון או סימון – העיצוב חל רק על הבחירה. בלי בחירה, הוא חל על כל התיבה. כפתור "נקה עיצוב מקומי" מחזיר לברירת המחדל.</li>
+<li><b>הדבקה מוורד או מהדפדפן</b> שומרת מודגש, נטוי, צבע, גופן וגודל (יחסית לגודל התיבה). <kbd>Ctrl+Shift+V</kbd> מדביק טקסט נקי.</li>
+<li>עברית ואנגלית באותה תיבה, עם כיוון אוטומטי, או RTL / LTR קבוע.</li>
+<li>גופנים חופשיים מצורפים לתוכנה. בדפדפני Chrome ו-Edge אפשר גם לטעון את הגופנים המותקנים במחשב.</li>
+</ul></section>
+
+<section id="shapes"><h2>צורות, קווים וחיצים</h2>
+<ul>
+<li>כפתור "צורות" פותח גלריה: מלבנים, אליפסות, קווים, חיצים, קווי מרפק, קימורים ועוד. ציור קו או חץ הוא בסגנון AutoCAD: מקליקים נקודות, מקש Enter או Esc מסיים, ו-<kbd>F8</kbd> מפעיל אורתו (זוויות ישרות).</li>
+<li>קווים וחיצים נערכים בגריפים (נקודות בקרה) בלבד, ללא מסגרת.</li>
+<li>קו מידה: בין שני קווי עזר, עם הצגת המרחק במציאות לפי הקנ״מ.</li>
+</ul></section>
+
+<section id="arrange"><h2>סידור ויישור</h2>
+<ul>
+<li>בחירה מרובה: <kbd>Shift</kbd> + לחיצה, או גרירת מסגרת על הגיליון.</li>
+<li>יישור והתפלגות, קיבוץ (<kbd>Ctrl+G</kbd>), נעילה והסתרה בפאנל השכבות. גרירה בפאנל משנה את סדר השכבות.</li>
+<li>לחיצה כפולה על שם הכיתוב של אלמנט (מעל המסגרת) משנה את שמו.</li>
+</ul></section>
+
+<section id="imged"><h2>עריכת תמונה</h2>
+<p>לחצו על אייקון עריכת התמונה (בכיתוב של האלמנט, בשורת השכבה או בפאנל) לפתיחת סרגל העריכה.</p>
+<ul>
+<li><b>עריכת צבע:</b> בהירות, ניגודיות, שחור-לבן, היפוך, צבע אחד, החלפת צבעים והסרת רקע. הסליידרים מתעדכנים בזמן אמת, וקווים בשרטוטים אפשר לצבוע מחדש.</li>
+<li><b>ציור:</b> מברשת, מחק ושחזור. הגדלה והקטנה עם <kbd>+</kbd> / <kbd>-</kbd>, או <kbd>[</kbd> <kbd>]</kbd>.</li>
+<li><b>אזורי בחירה:</b> מלבן, ריבוע, אליפסה, עיגול ומצולע. אפשר להפוך בחירה, למחוק את תוכן הבחירה או למלא אותה בצבע, וגם להגביל עריכת צבע לבחירה. Shift מוסיף לבחירה, Alt מחסיר, וגרירה בתוך הבחירה מזיזה אותה.</li>
+</ul></section>
+
+<section id="style"><h2>סגנון ופלטת צבעים</h2>
+<ul>
+<li><b>דגימת סגנון עיצוב</b> (כפתור המברשת בסרגל העליון): בוחרים אלמנט, לוחצים על הכפתור, ואז לוחצים על אלמנטים אחרים להחלת הסגנון. נשאר פעיל עד Esc. קיצורים: <kbd>Ctrl+Alt+C</kbd> להעתקת סגנון ו-<kbd>Ctrl+Alt+V</kbd> להדבקתו.</li>
+<li><b>פלטת צבעים:</b> פלטות מוכנות לאדריכלות ("קיים / הריסה / חדש" ועוד), הצבעים שלי וטפטפת.</li>
+</ul></section>
+
+<section id="size"><h2>איחוד שכבות, שיטוח והקטנת גודל</h2>
+<ul>
+<li><b>איחוד נבחרים לתמונה אחת</b> (עריכה, או קליק ימני): מאחד כמה אלמנטים לתמונה אחת בשקיפות מלאה. טקסט וצורות הופכים לפיקסלים.</li>
+<li><b>שיטוח עריכות</b>: נאפה את עריכות הצבע, הציור והמחיקה לתוך התמונה.</li>
+<li><b>הקטנת גודל הקובץ</b> (קובץ): מקטינה תמונות לרזולוציה הנדרשת להדפסה וחותכת חלקים שמוסתרים מחוץ למסגרת. להדפסה בפורמט גדול (A1/A0) 150 dpi לרוב מספיק.</li>
+</ul>
+<div class="warn">פעולות אלו ניתנות לביטול עם <kbd>Ctrl+Z</kbd>, אבל אחרי שמירה ובחירה באפשרות "פינוי מקום" אי אפשר לחזור. שמרו עותק של הקובץ לפני כך.</div></section>
+
+<section id="export"><h2>ייצוא ושמירה</h2>
+<ul>
+<li><b>ייצוא PDF:</b> וקטורי, שרטוטי PDF חדים ובקנ״מ. תמונות מוטמעות ברזולוציה שלהן, ולכן כדאי להקטין קובץ גדול קודם.</li>
+<li><b>ייצוא JPG / PNG:</b> בחירת רזולוציה עד 600 dpi (בהתאם למגבלת הדפדפן). PNG תומך ברקע שקוף.</li>
+<li><b>קובץ עבודה (<code>.sheet</code>)</b> כולל את כל התמונות והעריכות. פותחים אותו שוב דרך קובץ ← פתיחה.</li>
+</ul>
+<div class="warn"><b>חשוב:</b> השמירה האוטומטית נעשית בזיכרון הדפדפן. ניקוי נתוני האתר, החלפת מחשב או דפדפן ימחקו אותה. שמרו קובץ <code>.sheet</code> בקביעות, ובעיקר לפני הגשה.</div></section>
+
+<section id="keys"><h2>קיצורי מקלדת</h2>
+<table>
+<tr><th>פעולה</th><th>קיצור</th></tr>
+<tr><td>פתיחה / שמירה / שמירה בשם</td><td><kbd>Ctrl+O</kbd> · <kbd>Ctrl+S</kbd> · <kbd>Ctrl+Shift+S</kbd></td></tr>
+<tr><td>הוספת תמונה · ייצוא</td><td><kbd>Ctrl+I</kbd> · <kbd>Ctrl+E</kbd></td></tr>
+<tr><td>ביטול · ביצוע חוזר</td><td><kbd>Ctrl+Z</kbd> · <kbd>Ctrl+Y</kbd></td></tr>
+<tr><td>בחר הכל</td><td><kbd>Ctrl+A</kbd></td></tr>
+<tr><td>העתקה · גזירה · הדבקה · שכפול</td><td><kbd>Ctrl+C</kbd> · <kbd>Ctrl+X</kbd> · <kbd>Ctrl+V</kbd> · <kbd>Ctrl+D</kbd></td></tr>
+<tr><td>מחיקה</td><td><kbd>Delete</kbd></td></tr>
+<tr><td>קיבוץ · פירוק קבוצה</td><td><kbd>Ctrl+G</kbd> · <kbd>Ctrl+Shift+G</kbd></td></tr>
+<tr><td>התאמה לחלון · 100% · הגדלה · הקטנה</td><td><kbd>Ctrl+0</kbd> · <kbd>Ctrl+1</kbd> · <kbd>Ctrl++</kbd> · <kbd>Ctrl+-</kbd></td></tr>
+<tr><td>הזזת הגיליון</td><td><kbd>רווח</kbd> + גרירה</td></tr>
+<tr><td>הזזה עדינה של אלמנט נבחר</td><td>חצים (עם Shift – קפיצה גדולה)</td></tr>
+<tr><td>כלי טקסט · חזרה לבחירה</td><td><kbd>T</kbd> · <kbd>Esc</kbd></td></tr>
+<tr><td>כניסה לעריכת טקסט / מעבר מסגרת ↔ תוכן</td><td><kbd>Enter</kbd></td></tr>
+<tr><td>אורתו בציור קווים</td><td><kbd>F8</kbd></td></tr>
+<tr><td>כיבוי זמני של הצמדה בגרירה</td><td><kbd>Alt</kbd></td></tr>
+<tr><td>העתקת סגנון · הדבקת סגנון</td><td><kbd>Ctrl+Alt+C</kbd> · <kbd>Ctrl+Alt+V</kbd></td></tr>
+<tr><td>עיצוב מקומי בטקסט (על בחירה)</td><td><kbd>Ctrl+B</kbd> · <kbd>Ctrl+I</kbd> · <kbd>Ctrl+U</kbd></td></tr>
+<tr><td>הדבקת טקסט נקי</td><td><kbd>Ctrl+Shift+V</kbd></td></tr>
+<tr><td>גודל מברשת</td><td><kbd>+</kbd> · <kbd>-</kbd> · <kbd>[</kbd> · <kbd>]</kbd></td></tr>
+</table>
+<p><small>במקלדת עברית הקיצורים פועלים לפי מיקום המקש, לא לפי האות.</small></p></section>
+
+<section id="about"><h2>אודות, קרדיטים ורישיונות</h2>
+<p><b>עורך גיליונות לאדריכלות</b>, גרסה <span id="ver2"></span>. כלי עריכה ללא התקנה וללא שרת, ליצירת גיליונות הגשה לפרויקטים בארכיטקטורה.</p>
+<div class="warn" style="font-size:15px">נוצר ע"י אדריכל מנחם שיינין באמצעות Claude Code. גרסה ראשונה ללא בקרת איכות מעמיקה. הממשק עשוי להכיל באגים ותקלות. השימוש על אחריות המשתמש בלבד. מומלץ לבצע שמירה רציפה, ייצוא קובץ והדפסות ניסיון לצורך אימות גרפי ועמידה בסטנדרט הנדרש.</div>
+<h3>דפדפנים נתמכים</h3>
+<p>Chrome ו-Edge (מומלץ, כולל שמירה ישירה לקובץ וזיהוי גופני המחשב). Firefox ו-Safari נתמכים בעיקר, עם מגבלות בשמירה ישירה ובטעינת גופני המחשב. מומלץ לעבוד במחשב עם עכבר או טאבלט עם עט.</p>
+<h3>רכיבים חופשיים</h3>
+<ul>
+<li><b>PDF.js</b> (Mozilla), רישיון Apache 2.0 – <a href="lib/LICENSE">lib/LICENSE</a></li>
+<li><b>pdf-lib</b> (Andrew Dillon), רישיון MIT</li>
+<li><b>גופנים</b> (SIL Open Font License 1.1, דרך Fontsource): Heebo, Assistant, Rubik, Frank Ruhl Libre, David Libre, Noto Sans Hebrew, Secular One, Varela Round – רישיונות מלאים בתיקיית <a href="fonts/LICENSE-heebo.txt">fonts</a>.</li>
+</ul>
+<p><small>גופני המערכת (כמו Arial או David) שייכים ליצרניהם ואינם כלולים בתוכנה; הם מוצגים רק אם הם מותקנים במחשב.</small></p>
+</section>
+</main>
+<script src="js/version.js"></script>
+<script>document.getElementById('ver').textContent = document.getElementById('ver2').textContent = window.APP_VERSION || '';</script>
+</body>
+</html>
