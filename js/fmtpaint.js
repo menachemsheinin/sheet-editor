@@ -47,6 +47,7 @@
   function cancel() { st = null; ui(); }
   function ui() { btn.classList.toggle('on', !!st); cv.classList.toggle('tool-fmt', !!st); }
   A.fmtActive = () => !!st;
+  A.fmtSnap = snap; A.fmtApply = apply;   // לשימוש פאנל הבחירה המרובה ("החל מהראשון על השאר")
 
   btn.addEventListener('click', e => {
     if (st) cancel(); else start(true);

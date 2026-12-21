@@ -517,7 +517,15 @@
 
   /* ---------- פעולות ---------- */
   const lockedToast = () => A.toast('השכבה נעולה – בטלו את הנעילה בפאנל השכבות');
-  const needOne = fn => function () { const it = item(); if (!it) return; if (A.isLocked(it)) { lockedToast(); return; } fn(it, ...arguments); };
+  const needOne = fn => function () {
+    const it = item();
+    if (!it) {   // בחירה מרובה: הפעולה חלה על כל האלמנטים הלא נעולים שנבחרו (כל אחד לפי המסגרת והתוכן שלו)
+      const its = A.selItems().filter(i => i.type !== 'text' && i.type !== 'shape'); if (!its.length) return;
+      const ed = its.filter(i => !A.isLocked(i)); if (!ed.length) { lockedToast(); return; }
+      ed.forEach(i => fn(i, ...arguments)); A.changed('items'); A.syncItems(); A.commit(); A.refreshPanels && A.refreshPanels(); return;
+    }
+    if (A.isLocked(it)) { lockedToast(); return; } fn(it, ...arguments);
+  };
   const bboxOfContent = (it) => { const c = it.c, th = rad(c.rot); return { bw: c.w * Math.abs(Math.cos(th)) + c.h * Math.abs(Math.sin(th)), bh: c.w * Math.abs(Math.sin(th)) + c.h * Math.abs(Math.cos(th)) }; };
   A.ops = {
     fill: needOne(it => { it.c.rot = 0; const { bw, bh } = bboxOfContent(it), f = Math.max(it.w / bw, it.h / bh); it.c.w *= f; it.c.h *= f; it.c.cx = it.w / 2; it.c.cy = it.h / 2; A.touch(true); }),

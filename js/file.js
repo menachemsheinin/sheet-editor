@@ -17,6 +17,7 @@
     return new Blob([enc.encode(MAGIC), len, head, ...blobs], { type: 'application/octet-stream' });
   }
   const safe = n => (n || 'גיליון').replace(/[\\/:*?"<>|]/g, '_');
+  A.buildSheetBlob = build;
   async function writeTo(handle, blob) { const w = await handle.createWritable(); await w.write(blob); await w.close(); }
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   const rename = n => { A.fileName = n.replace(/\.sheet$/i, ''); localStorage.setItem('sheets.fname', A.fileName); label(); };

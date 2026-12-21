@@ -31,7 +31,7 @@
     const page = out.addPage([D.w * K, D.h * K]);
     const srcCache = {}, imgCache = {}, notes = [];
     let gsN = 0, xoN = 0;
-    const gs = (o, bm) => { const name = 'G' + (gsN++); page.node.newExtGState(name, out.context.obj({ Type: 'ExtGState', ca: o, CA: o, BM: bm })); return P.PDFName.of(name); };
+    const gs = (o, bm) => { const name = 'G' + (gsN++); return page.node.newExtGState(name, out.context.obj({ Type: 'ExtGState', ca: o, CA: o, BM: bm })); };  /* newExtGState מוסיף סיומת ייחודית לשם – חובה להשתמש בשם שהוחזר */
     const xo = ref => { const name = 'X' + (xoN++); return page.node.newXObject(name, ref); };
     const push = (...ops) => page.pushOperators(...ops);
 
