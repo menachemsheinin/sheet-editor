@@ -104,6 +104,20 @@
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   });
 
+  /* ---------- שכבת ציור חדשה: תמונה שקופה בגודל העמוד, ומיד במצב מברשת ---------- */
+  $('lyNew').onclick = async () => {
+    const d = A.doc, k = 3000 / Math.max(d.w, d.h);
+    const cv = document.createElement('canvas'); cv.width = Math.max(16, Math.round(d.w * k)); cv.height = Math.max(16, Math.round(d.h * k));
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const aid = A.uid(), name = 'שכבת ציור ' + (d.items.filter(i => /^שכבת ציור/.test(i.name)).length + 1);
+    A.assets.urls[aid] = URL.createObjectURL(blob); A.assets.meta[aid] = { w: cv.width, h: cv.height, name };
+    A.assets.put(aid, { blob, name, type: 'image/png', w: cv.width, h: cv.height });
+    const it = { id: A.uid(), type: 'image', name, asset: aid, x: 0, y: 0, w: d.w, h: d.h, rot: 0, shape: 'rect', bg: null, stroke: { w: 0, c: '#000000', style: 'solid' }, opacity: 100, blend: 'normal', visible: true, locked: false, c: { cx: d.w / 2, cy: d.h / 2, w: d.w, h: d.h, rot: 0 } };
+    d.items.push(it); A.changed('struct'); A.select(it.id, 'frame'); A.commit();
+    if (A.paintCfg) A.paintCfg.mode = 'brush';
+    A.setTool('paint'); A.toast('שכבת ציור חדשה – ציירו על הגיליון (Esc – חזרה לבחירה)');
+  };
+
   A.on('doc', render);
   A.on('sel', markSel);
   const old = A.refreshPanels; A.refreshPanels = () => { render(); old && old(); };
