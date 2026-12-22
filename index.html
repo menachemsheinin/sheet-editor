@@ -4,12 +4,13 @@
 <meta charset="UTF-8">
 <title>עורך גיליונות לאדריכלות</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#1d2127">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/theme.css">
 </head>
 <body>
 
@@ -48,8 +49,10 @@
       <h4>שכבות</h4>
       <div class="lyctl"><label>מיזוג</label><button class="ddbtn" id="lyBlend"></button></div>
       <div class="lyctl"><label>שקיפות</label><input id="lyOpR" type="range" min="0" max="100" step="1"><input id="lyOp" type="number" min="0" max="100" step="1"><span>%</span></div>
+      <div class="lyctl" id="lyFxRows" title="חל על התמונות / שרטוטי ה-PDF הנבחרים"><label>בהירות</label><input id="lyBri" type="range" min="-100" max="100" step="1" value="0"><input id="lyBriN" type="number" min="-100" max="100" step="1" value="0"></div>
+      <div class="lyctl"><label>ניגודיות</label><input id="lyCon" type="range" min="-100" max="100" step="1" value="0"><input id="lyConN" type="number" min="-100" max="100" step="1" value="0"></div>
       <div class="layers" id="layers"></div>
-      <div class="lyfoot"><button id="lyNew" title="שכבת ציור חדשה (ריקה ושקופה) – מציירים עליה במברשת">＋</button><button id="lyUp" title="הבא קדימה">▲</button><button id="lyDown" title="שלח אחורה">▼</button><button id="lyGroup" title="קיבוץ (Ctrl+G)">קבץ</button><button id="lyUngroup" title="פירוק קבוצה (Ctrl+Shift+G)">פרק</button><button id="lyLock" title="נעילה / ביטול נעילה">🔒</button><button id="lyDup" title="שכפול (Ctrl+D)">⧉</button><button id="lyDel" title="מחיקה (Delete)">✕</button></div>
+      <div class="lyfoot"><button id="lyNew" title="שכבת ציור חדשה (ריקה ושקופה) – מציירים עליה במברשת">＋</button><button id="lyUp" title="הבא קדימה">▲</button><button id="lyDown" title="שלח אחורה">▼</button><button id="lyGroup" title="קיבוץ (Ctrl+G)">קבץ</button><button id="lyUngroup" title="פירוק קבוצה (Ctrl+Shift+G)">פרק</button><button id="lyLock" title="נעילה / ביטול נעילה">🔒</button><button id="lyDup" title="שכפול (Ctrl+D)">⧉</button><button id="lyDel" title="מחיקה (Delete)" aria-label="מחיקה"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 10v6M14 10v6"/></svg></button></div>
     </div>
     <a class="brand" href="guide.html#about" target="_blank" title="עורך גיליונות לאדריכלות · אודות"><img src="icons/logo.png" alt="Sheinin Architects"></a>
   </div>
@@ -157,6 +160,10 @@
 <script src="js/flatten.js"></script>
 <script src="js/export.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/dragdlg.js"></script>
+<script src="js/rangenum.js"></script>
+<script src="js/lyfx.js"></script>
+<script src="js/pdflay.js"></script>
 <script src="js/version.js"></script>
 <script src="js/welcome.js"></script>
 <script>if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(function () {});</script>

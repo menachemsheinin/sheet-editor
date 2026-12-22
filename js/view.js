@@ -27,7 +27,10 @@
   }
 
   /* ---------- זום והזזה ---------- */
+  /* will-change רק בזמן תנועה (חלק), ומוסר אחרי עצירה – כך הדפדפן מצייר מחדש בחדות מלאה ברמת הזום הנוכחית */
+  let wcT = 0;
   function applyView() {
+    world.style.willChange = 'transform'; clearTimeout(wcT); wcT = setTimeout(() => { world.style.willChange = ''; }, 160);
     world.style.transform = `translate(${V.x}px,${V.y}px) scale(${V.s})`;
     draw();
     A.emit('view');
@@ -105,13 +108,14 @@
   }
   function ruler(c, horiz) {
     const g = prep(c), W = c.clientWidth, H = c.clientHeight, len = horiz ? W : H;
-    g.fillStyle = '#2f3136'; g.fillRect(0, 0, W, H);
+    const cs = getComputedStyle(document.documentElement), cv = n => cs.getPropertyValue(n).trim();
+    g.fillStyle = cv('--r-bg') || '#2f3136'; g.fillRect(0, 0, W, H);
     const off = horiz ? V.x : V.y, k = PX * V.s, size = horiz ? A.doc.w : A.doc.h;
-    g.fillStyle = '#3d4047';
+    g.fillStyle = cv('--r-page') || '#3d4047';
     if (horiz) g.fillRect(off, 0, size * k, H); else g.fillRect(0, off, W, size * k);
     const f = A.UNITS[A.doc.unit].f, major = majorStepMM(), sub = major / 10;
     const i0 = Math.floor((-off / k) / sub), i1 = Math.ceil(((len - off) / k) / sub);
-    g.strokeStyle = '#8a8e96'; g.fillStyle = '#b4b8bf'; g.font = '10px Heebo,Arial'; g.textBaseline = 'top'; g.lineWidth = 1;
+    g.strokeStyle = cv('--r-tick') || '#8a8e96'; g.fillStyle = '#b4b8bf'; g.font = '10px Heebo,Arial'; g.textBaseline = 'top'; g.lineWidth = 1;
     g.beginPath();
     for (let i = i0; i <= i1; i++) {
       const p = Math.round(off + i * sub * k) + 0.5;
@@ -120,7 +124,7 @@
       if (horiz) { g.moveTo(p, T); g.lineTo(p, T - l); } else { g.moveTo(0, p); g.lineTo(l, p); }
     }
     g.stroke();
-    g.fillStyle = '#c9ccd2';
+    g.fillStyle = cv('--r-txt') || '#c9ccd2';
     for (let i = i0; i <= i1; i++) {
       if (i % 10) continue;
       const p = Math.round(off + i * sub * k) + 0.5, txt = A.num(i * sub / f, 3);
@@ -128,7 +132,7 @@
       else { g.save(); g.translate(2, p - 3); g.rotate(-Math.PI / 2); g.fillText(txt, 0, 0); g.restore(); }
     }
     if (mouse) {   // סמן העכבר
-      g.strokeStyle = '#ff5a5a'; g.beginPath();
+      g.strokeStyle = cv('--r-mark') || '#ff5a5a'; g.beginPath();
       if (horiz) { g.moveTo(mouse.x + .5, 0); g.lineTo(mouse.x + .5, T); } else { g.moveTo(0, mouse.y + .5); g.lineTo(T, mouse.y + .5); }
       g.stroke();
     }

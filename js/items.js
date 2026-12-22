@@ -137,6 +137,7 @@
     img.style.left = (c.cx - c.w / 2) * PX + 'px'; img.style.top = (c.cy - c.h / 2) * PX + 'px';
     img.style.width = c.w * PX + 'px'; img.style.height = c.h * PX + 'px';
     img.style.transform = `rotate(${c.rot}deg)`;
+    if (it.type === 'pdf' && A.pdfTileHook) A.pdfTileHook(it);
     const sk = it.stroke;
     if (!sk || !(sk.w > 0)) { st.innerHTML = ''; return; }
     const ls = A.styleById(sk.style || 'solid'), wpx = sk.w * 0.3528 * PX, W = it.w * PX, H = it.h * PX, dash = A.dashPx(ls);
@@ -216,7 +217,7 @@
       if (opts && opts.imgBtn) {
         const ib = document.createElement('button'); ib.className = 'imgbtn'; ib.title = 'עריכת צבע, ציור ומחיקה';
         ib.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="6" r="1.3" fill="currentColor"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
-        ib.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); A.imgEdOpen && A.imgEdOpen(); });
+        ib.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); A.imgEdToggle && A.imgEdToggle(); });
         g.appendChild(ib);
       }
       if (t < 26) g.style.top = '4px'; if (l < 0) g.style.left = Math.min(w - 60, -l + 4) + 'px'; b.appendChild(g);
@@ -228,7 +229,7 @@
         if (edge) i.className = 'edge';
         i.style.left = (hx + 1) * 50 + '%'; i.style.top = (hy + 1) * 50 + '%';
         i.style.cursor = (hx && hy) ? ((hx * hy > 0) ? 'nwse-resize' : 'nesw-resize') : (hx ? 'ew-resize' : 'ns-resize');
-        i.title = edge ? 'מתיחה חופשית בכיוון אחד' : 'שינוי גודל תוך שמירת יחס';
+        i.title = edge ? 'מתיחה חופשית בכיוון אחד' : 'שינוי גודל תוך שמירת יחס · Shift – מקנים גם את התמונה יחד עם המסגרת';
         i.addEventListener('pointerdown', e => { if (e.button) return; e.stopPropagation(); e.preventDefault(); startResize(hx, hy, e); });
         b.appendChild(i);
       }
@@ -407,7 +408,7 @@
     const it = item(); if (!it || A.isLocked(it)) return;
     const excl = new Set([it.id]);
     if (A.mode === 'frame') {
-      const th = frot(it), s = { x: it.x, y: it.y, w: it.w, h: it.h }, C0 = fc(it), P0 = contentCenter(it);
+      const th = frot(it), s = { x: it.x, y: it.y, w: it.w, h: it.h }, C0 = fc(it), P0 = contentCenter(it), c0 = it.c ? { ...it.c } : null;
       const ao = rot2(-hx * s.w / 2, -hy * s.h / 2, th), anchor = { x: C0.x + ao.x, y: C0.y + ao.y };
       track(ev => {
         const raw = pt(ev), p = th % 360 === 0 ? snapPoint(raw, hx, hy, excl, ev) : raw;
@@ -415,10 +416,13 @@
         let nw = hx ? hx * pl.x + s.w / 2 : s.w, nh = hy ? hy * pl.y + s.h / 2 : s.h;
         const mnm = (it.type === 'shape' && A.isLineKind && A.isLineKind(it.kind)) ? 0.01 : MINMM;
         nw = Math.max(mnm, nw); nh = Math.max(mnm, nh);
-        if (ev.shiftKey && hx && hy) { const f = Math.max(nw / s.w, nh / s.h); nw = s.w * f; nh = s.h * f; }
+        let fs = 0;   // Shift + פינה: הקנאת המסגרת והתוכן יחד (Scale), ביחס קבוע
+        if (ev.shiftKey && hx && hy) { fs = Math.max(nw / s.w, nh / s.h); nw = s.w * fs; nh = s.h * fs; }
         const a2 = rot2(-hx * nw / 2, -hy * nh / 2, th), N = { x: anchor.x - a2.x, y: anchor.y - a2.y };
         it.w = nw; it.h = nh; it.x = N.x - nw / 2; it.y = N.y - nh / 2;
-        setContentCenter(it, P0);       // התוכן נשאר במקומו על הגיליון (חיתוך)
+        if (c0) it.c = { ...c0 };
+        if (fs && c0 && it.type !== 'text' && it.type !== 'shape') it.c = { ...c0, cx: c0.cx * fs, cy: c0.cy * fs, w: c0.w * fs, h: c0.h * fs };
+        else setContentCenter(it, P0);  // התוכן נשאר במקומו על הגיליון (חיתוך)
         refresh();
       }, () => { clearSnap(); A.commit(); });
     } else {
@@ -452,13 +456,21 @@
     const content = A.mode === 'content', Cp = content ? contentCenter(it) : fc(it), r = cv.getBoundingClientRect(), k = PX * A.view.s;
     const cx = r.left + A.view.x + Cp.x * k, cy = r.top + A.view.y + Cp.y * k;
     const a0 = Math.atan2(e.clientY - cy, e.clientX - cx), start = content ? it.c.rot : frot(it), base = content ? frot(it) : 0;
+    const tip = document.createElement('div'); tip.className = 'rottip'; document.body.appendChild(tip);
     track(ev => {
-      let v = start + (Math.atan2(ev.clientY - cy, ev.clientX - cx) - a0) * 180 / Math.PI;
+      let v = start + (Math.atan2(ev.clientY - cy, ev.clientX - cx) - a0) * 180 / Math.PI, snapped = false;
       if (ev.shiftKey) v = Math.round((v + base) / 15) * 15 - base;
+      else if (!ev.altKey) {   // הצמדה מגנטית לצירים (0° / 90° / 180° / 270° על הגיליון); Alt = ביטול זמני
+        const tot = v + base, q = Math.round(tot / 90) * 90;
+        if (Math.abs(tot - q) <= 3) { v = q - base; snapped = true; }
+      }
       v = Math.round(norm(v) * 100) / 100;
       if (content) it.c.rot = v; else it.rot = v;
+      const shown = Math.round(norm(v + base) * 10) / 10;
+      tip.textContent = shown + '°'; tip.classList.toggle('snap', snapped || shown % 15 === 0 && ev.shiftKey);
+      tip.style.left = ev.clientX + 16 + 'px'; tip.style.top = ev.clientY + 16 + 'px';
       refresh();
-    }, () => A.commit());
+    }, () => { tip.remove(); A.commit(); });
   }
 
   /* ---------- אירועי קנבס ---------- */
@@ -506,7 +518,7 @@
     startMove(e);
   });
   cv.addEventListener('dblclick', e => {
-    if (A.space) return;
+    if (A.space || A.tool === 'paint') return;   // במצב ציור/בחירה לחיצה כפולה שייכת לכלי (למשל סגירת מצולע), לא למעבר בין מסגרת לתוכן
     const p = pt(e), cur = item();
     if (cur && A.mode === 'content' && inContent(cur, p)) { A.setMode('frame'); return; }
     const hit = (cur && !A.selGroup && A.effVisible(cur) && !A.isLocked(cur) && inFrame(cur, p)) ? cur : topHit(p);

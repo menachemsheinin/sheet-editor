@@ -197,7 +197,7 @@
   const PRESETS = [['line', {}], ['line', { e: 'triangle' }], ['line', { s: 'triangle', e: 'triangle' }], ['elbow', {}], ['elbow', { e: 'triangle' }], ['curve', {}], ['curve', { e: 'triangle' }]];
   const icon = (k, ar) => {
     const it = { kind: k, w: 30, h: 20, adj: null, bg: '#9fc5e8', stroke: { w: 1.6, c: '#2f5597', style: 'solid' }, flip: S[k].line ? { x: false, y: true } : null, ar };
-    if (S[k].line) { it.bg = null; it.stroke.c = '#e6e7ea'; }
+    if (S[k].line) { it.bg = null; it.stroke.c = 'currentColor'; }
     const paths = A.shapeSubs(it).map(p => `<path d="${A.cmdsToD(p.cmds)}" fill="${p.fill === 'main' ? (it.bg || 'none') : p.fill === 'stroke' ? it.stroke.c : 'none'}" fill-rule="evenodd" stroke="${it.stroke.c}" stroke-width="${1.6 * PT * 1.4}" stroke-linejoin="round"/>`).join('');
     return `<svg viewBox="-2 -2 34 24" width="34" height="24">${paths}</svg>`;
   };

@@ -28,6 +28,9 @@
   };
   const BGS = [[null, 'שקוף'], ['#ffffff', 'לבן'], ['#d9d9d9', 'אפור'], ['#111111', 'שחור']];
 
+  /* קטע מתקפל (מצב פתוח/סגור נשמר בין בחירות) */
+  const advOpen = () => localStorage.getItem('sheets.adv') === '1';
+  const adv = (t, body) => `<details class="adv"${advOpen() ? ' open' : ''}><summary>${t}</summary>${body}</details>`;
   const inp = (k, w) => `<input data-k="${k}" type="number" step="any"${w ? ` style="${w}"` : ''}>`;
   function build(it) {
     if (it.type !== 'text' && it.type !== 'shape') return build0(it);
@@ -41,28 +44,29 @@
     const u = U().label;
     if ((forceMode || A.mode) === 'frame') {
       return `<div class="tabs"><div class="on" data-tab="frame">▢ מסגרת</div><div data-tab="content">▣ תוכן</div></div><div class="pbody">
-      <div class="row"><label>X</label>${inp('x')}<span class="u">${u}</span><label class="s">Y</label>${inp('y')}<span class="u">${u}</span></div>
       <div class="row"><label>רוחב</label>${inp('w')}<span class="u">${u}</span><label class="s">גובה</label>${inp('h')}<span class="u">${u}</span></div>
       <div class="row"><label>סיבוב</label>${inp('frot')}<span class="u">°</span><button class="mini" data-act="frotL" title="סיבוב המסגרת 90° נגד כיוון השעון">↺ 90°</button><button class="mini" data-act="frotR" title="סיבוב המסגרת 90° עם כיוון השעון">↻ 90°</button></div>
       <div class="row"><label>צורה</label><div class="seg" id="shapeSeg"><button data-shape="rect">▭ מלבן</button><button data-shape="ellipse">◯ אליפסה</button></div></div>
       <div class="row"><label>רקע</label><div class="colors" id="bgSw">${BGS.map(b => `<i data-bg="${b[0] || ''}" title="${b[1]}" style="background:${b[0] || 'repeating-conic-gradient(#999 0 25%,#ddd 0 50%) 0 0/10px 10px'}"></i>`).join('')}<input type="color" data-k="bgc" title="צבע מותאם"></div></div>
       <div class="row"><label>קו</label>${inp('sw')}<span class="u">pt</span><input type="color" data-k="sc" style="flex:none;width:34px;padding:0;border:0;background:none"></div>
       <div class="row"><label>סגנון קו</label><button class="ddbtn" id="lsDD"></button><button class="mini" id="lsEditBtn" title="יצירה ועריכת סגנונות קו">עריכה…</button></div>
-      <div class="note">גרירת ידית של המסגרת <b>חותכת</b> את התמונה בלי לעוות אותה. <b>Shift</b> בפינה שומר יחס. הידית העגולה מעל המסגרת מסובבת אותה (<b>Shift</b> = קפיצות של 15°). לחיצה כפולה או העיגול במרכז – לעריכת התוכן.</div></div>`;
+      ${adv('מיקום מדויק', `<div class="row"><label>X</label>${inp('x')}<span class="u">${u}</span><label class="s">Y</label>${inp('y')}<span class="u">${u}</span></div>`)}
+      <div class="note">גרירת ידית <b>חותכת</b> את התמונה. <b>Shift</b> בפינה – מקנה גם את התמונה יחד עם המסגרת. לחיצה כפולה – לעריכת התוכן.</div></div>`;
     }
     return `<div class="tabs"><div data-tab="frame">▢ מסגרת</div><div class="on amber" data-tab="content">▣ תוכן</div></div><div class="pbody">
       ${it.type === 'pdf' && A.pdfPanelHtml ? A.pdfPanelHtml(it) : ''}
-      ${it.type === 'image' && A.imgQHtml ? A.imgQHtml(it) : ''}
       <div class="row"><label>רוחב</label>${inp('cw')}<span class="u">${u}</span><label class="s">גובה</label>${inp('ch')}<span class="u">${u}</span></div>
       <div class="row"><label></label><label class="chk"><input type="checkbox" id="lockP"> שמירת יחס (מומלץ)</label></div>
       <div class="row"><label title="יחסית למסגרת">סיבוב</label>${inp('rot')}<span class="u">°</span><button class="mini" data-act="rotL" title="סיבוב 90° נגד כיוון השעון">↺ 90°</button><button class="mini" data-act="rotR" title="סיבוב 90° עם כיוון השעון">↻ 90°</button></div>
-      <div class="row"><label>היסט X</label>${inp('ox')}<span class="u">${u}</span><label class="s">Y</label>${inp('oy')}<span class="u">${u}</span></div>
       <div class="btnrow"><button data-act="fill" title="מיישר את זווית התוכן למסגרת ומכסה אותה כולה">מלא מסגרת</button><button data-act="fit" title="מיישר את זווית התוכן למסגרת ומתאים את כולו בתוכה">התאם למסגרת</button><button data-act="center">מרכז</button><button data-act="f2c">מסגרת לפי תוכן</button></div>
       <div class="kv"><span>רזולוציה אפקטיבית</span><b id="dpi"></b></div>
-      <div class="note"><b>פינה</b> – שינוי גודל תוך שמירת יחס. <b>אמצע צלע</b> – מתיחה חופשית בכיוון אחד (משנה פרופורציות). <b>Shift</b> הופך את ההתנהגות. הידית העגולה מעל התוכן מסובבת אותו.</div></div>`;
+      ${it.type === 'image' && A.imgQHtml ? adv('איכות תצוגה (לכל התמונות)', A.imgQHtml(it).replace('<h4>איכות תצוגה</h4>', '')) : ''}
+      ${adv('מיקום התוכן במסגרת', `<div class="row"><label>היסט X</label>${inp('ox')}<span class="u">${u}</span><label class="s">Y</label>${inp('oy')}<span class="u">${u}</span></div>`)}
+      <div class="note"><b>פינה</b> – שינוי גודל תוך שמירת יחס. <b>אמצע צלע</b> – מתיחה חופשית בכיוון אחד. <b>Shift</b> הופך את ההתנהגות.</div></div>`;
   }
 
   const multi = $('multiProps');
+  [box, multi].forEach(el => el.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('adv')) localStorage.setItem('sheets.adv', e.target.open ? '1' : '0'); }, true));
   function refresh() {
     const it = A.item(), many = !it && A.selIds.length > 0;
     sheet.style.display = (!it && !many) ? 'block' : 'none';
@@ -175,7 +179,6 @@
     const chk = (k, label, v) => `<label class="chk"><input type="checkbox" data-shfx="${k}"${v === true ? ' checked' : ''}${v === undefined ? ' data-mixed="1"' : ''}> ${label}</label>`;
     const bri = F(f => f.bri | 0), con = F(f => f.con | 0), mc = F(f => f.mono.color);
     return `<div class="pdbox"><h4>עריכת צבע (${im.length} תמונות)</h4>
-      <div class="row"><label>בהירות</label><input data-shfx="bri" type="number" min="-100" max="100" step="1" value="${val(bri)}"><label class="s">ניגודיות</label><input data-shfx="con" type="number" min="-100" max="100" step="1" value="${val(con)}"></div>
       <div class="row">${chk('gray', 'שחור-לבן', F(f => !!f.gray))}${chk('inv', 'היפוך', F(f => !!f.inv))}</div>
       <div class="row">${chk('mono', 'צבע אחד', F(f => !!f.mono.on))}<input type="color" data-shfx="monoc" value="${mc === undefined ? '#000000' : mc}" style="flex:none;width:34px;padding:0;border:0;background:none"></div>
       <div class="row">${chk('key', 'הסרת רקע לבן', F(f => !!f.key.on))}</div>

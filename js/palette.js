@@ -13,7 +13,7 @@
   ];
   let mine = []; try { mine = JSON.parse(localStorage.getItem('sheets.mycolors') || '[]'); } catch (e) { }
   const save = () => localStorage.setItem('sheets.mycolors', JSON.stringify(mine));
-  let preset = +(localStorage.getItem('sheets.palpreset') || 0), target = 'auto', cur = '#1e88e5', open = localStorage.getItem('sheets.palopen') !== '0';
+  let preset = +(localStorage.getItem('sheets.palpreset') || 0), target = 'auto', cur = '#1e88e5', open = localStorage.getItem('sheets.palopen') === '1';
 
   const host = document.createElement('div'); host.id = 'palPnl';
   host.innerHTML = `<h4 id="palHead" style="cursor:pointer">🎨 פלטת צבעים <span id="palArrow" style="float:left"></span></h4>

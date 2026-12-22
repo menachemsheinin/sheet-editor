@@ -67,10 +67,10 @@
           const cv = await A.pdfRasterMono(it, Math.min(7000, c.w * 300 / 25.4)), png = await out.embedPng(await bytes(await new Promise(r => cv.toBlob(r, 'image/png'))));
           ref = png.ref; mat = [c.w, 0, 0, -c.h, -c.w / 2, c.h / 2];
           notes.push(`"${it.name}": צבע אחד – נוצר כרסטר ב-300 dpi (צביעה וקטורית תתווסף בהמשך)`);
-        } else if (it.type === 'pdf' && A.editedOn(it)) {
+        } else if (it.type === 'pdf' && (A.editedOn(it) || A.pdfCustom(it))) {
           const cv = await A.pdfRasterFx(it, Math.min(7000, c.w * 300 / 25.4)), png = await out.embedPng(await bytes(await new Promise(r => cv.toBlob(r, 'image/png'))));
           ref = png.ref; mat = [c.w, 0, 0, -c.h, -c.w / 2, c.h / 2];
-          notes.push(`"${it.name}": עריכת צבע/ציור – נוצר כרסטר ב-300 dpi`);
+          notes.push(`"${it.name}": ` + (A.editedOn(it) ? 'עריכת צבע/ציור' : 'שכבות PDF מותאמות') + ' – נוצר כרסטר ב-300 dpi');
         } else if (it.type === 'pdf') {
           const key = it.asset + '|' + it.page;
           if (!srcCache[key]) {
@@ -161,13 +161,13 @@
             const key = 't' + it.id + '|' + dpi + '|' + (it.text || '').length + it.size + it.font + (it.runs ? JSON.stringify(it.runs) : '') + it.w + it.h; if (!bmaps[key]) { for (const k in bmaps) if (k[0] === 't') delete bmaps[k]; bmaps[key] = await A.textBitmap(it, s); }
             g.drawImage(bmaps[key], -c.w / 2, -c.h / 2, c.w, c.h);
           } else if (it.type === 'pdf' && it.paint) {
-            const bk = it.asset + '|' + it.page + '|' + JSON.stringify(it.fx) + it.paint.pa + it.paint.ea;
+            const bk = it.asset + '|' + it.page + '|' + JSON.stringify(it.fx) + JSON.stringify(it.pstyle) + it.paint.pa + it.paint.ea;
             if (!bmaps[bk]) bmaps[bk] = await A.pdfRasterFx(it, Math.min(9000, c.w * s));
             g.drawImage(bmaps[bk], -c.w / 2, -c.h / 2, c.w, c.h);
           } else if (it.type === 'pdf') {
             const doc = await A.pdfDoc(it.asset), pg = await doc.getPage(it.page), v = pg.getViewport({ scale: 1 }), M = g.getTransform().translate(-c.w / 2, -c.h / 2).scale(c.w / v.width, c.h / v.height);
             tmp.width = tw; tmp.height = th; const tc = tmp.getContext('2d', { willReadFrequently: true }); tc.setTransform(1, 0, 0, 1, 0, 0); tc.clearRect(0, 0, tw, th);
-            await pg.render({ canvasContext: tc, viewport: v, transform: [M.a, M.b, M.c, M.d, M.e, M.f], background: 'rgba(0,0,0,0)' }).promise;
+            await A.pdfDrawPage(it, pg, tmp, v, [M.a, M.b, M.c, M.d, M.e, M.f], s);
             if (it.pstyle && it.pstyle.mode === 'mono') {
               const id = tc.getImageData(0, 0, tw, th), d = id.data, [r, gg, b] = hex(it.pstyle.color).map(v => Math.round(v * 255));
               for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255, m = Math.min(d[i] * a + 255 * (1 - a), d[i + 1] * a + 255 * (1 - a), d[i + 2] * a + 255 * (1 - a)); d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255 - m; }

@@ -32,7 +32,7 @@
     if (it.type === 'pdf') {
       const doc = await A.pdfDoc(it.asset), pg = await doc.getPage(it.page), v1 = pg.getViewport({ scale: 1 });
       const vp = pg.getViewport({ scale: 1 });
-      await pg.render({ canvasContext: x, viewport: vp, transform: [W / v1.width, 0, 0, H / v1.height, 0, 0], background: 'rgba(0,0,0,0)' }).promise;
+      await A.pdfDrawPage(it, pg, c, vp, [W / v1.width, 0, 0, H / v1.height, 0, 0], W / it.c.w);
     } else x.drawImage(await loadImg(A.assets.urls[it.asset]), 0, 0, W, H);
     const f = A.fxEff ? A.fxEff(it) : it.fx;
     if (f && (A.fxOn(it) || (it.type === 'pdf' && it.pstyle && it.pstyle.mode === 'mono'))) A.fxCanvas(c, f);
@@ -255,10 +255,14 @@
     const q = Q, p = clampL(u);
     if (!q.poly && hasQ(q) && !e.shiftKey && !e.altKey && hitQ(q, u)) { q.move = { a: u, base: q.shapes.map(e2 => ({ sh: e2.sh, op: e2.op })), id: e.pointerId }; return; }   // גרירת כל האזור
     if (k === 'poly') {
+      /* לחיצה כפולה (ב-pointerdown הערך detail תמיד 0, לכן לפי זמן ומרחק): סוגרת את הצורה */
+      const now = performance.now(), dbl = lastDown && now - lastDown.t < 450 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 8;
+      lastDown = { t: now, x: e.clientX, y: e.clientY };
       if (!q.poly) q.poly = { pts: [p], cur: p };
       else {
         const f = q.poly.pts[0], near = Math.hypot(f.x - p.x, f.y - p.y) * ((parseFloat(q.svg && q.svg.style.width) || q.W) / q.W * A.view.s) < 9;
-        if (q.poly.pts.length >= 3 && (near || e.detail >= 2)) { polyClose(e); return; }
+        if (q.poly.pts.length >= 3 && (near || dbl)) { lastDown = null; polyClose(e); return; }
+        if (dbl) return;   // לחיצה כפולה בלי מספיק נקודות – לא מוסיפים נקודה כפולה
         q.poly.pts.push(p);
       }
       q.draft = { t: 'poly', pts: [...q.poly.pts, q.poly.cur || p] }; syncQ(); drawSel(); return;
@@ -279,6 +283,7 @@
     const sh = q.draft; q.draft = null;
     if (sh && sh.w > 1 && sh.h > 1) maskOp(sh, d.op); else { syncQ(); drawSel(); }
   }
+  let lastDown = null;
   function polyClose(e) {
     const q = Q, pl = q.poly; q.poly = null; q.draft = null;
     if (pl && pl.pts.length >= 3) maskOp({ t: 'poly', pts: pl.pts }, e && e.shiftKey ? 'add' : e && e.altKey ? 'sub' : 'set'); else { syncQ(); drawSel(); }

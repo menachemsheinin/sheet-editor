@@ -65,7 +65,7 @@
   /* ---------- סגנונות קו ---------- */
   A.dashPx = (sty) => sty.dash.length ? sty.dash.map(v => Math.max(v, 0.01) * PTMM * A.PX).join(' ') : '';
   // תצוגה מקדימה של סגנון (SVG קטן) – יחידות: נקודות pt -> פיקסלים של התצוגה
-  A.stylePreview = (sty, wpt = 2, color = '#e6e7ea', width = 110) => {
+  A.stylePreview = (sty, wpt = 2, color = 'currentColor', width = 110) => {
     const k = 1.4, w = Math.max(0.5, wpt) * k, dash = sty.dash.length ? sty.dash.map(v => Math.max(v, 0.01) * k).join(' ') : '';
     return `<svg width="${width}" height="16" viewBox="0 0 ${width} 16"><line x1="${w / 2 + 2}" y1="8" x2="${width - w / 2 - 2}" y2="8" stroke="${color}" stroke-width="${w}" stroke-linecap="${sty.cap}"${dash ? ` stroke-dasharray="${dash}"` : ''}/></svg>`;
   };
@@ -80,7 +80,7 @@
     const L = $('lsList'); L.innerHTML = '';
     A.doc.lineStyles.forEach(s => {
       const d = document.createElement('div'); d.className = 'lsi' + (s.id === curId ? ' on' : '');
-      d.innerHTML = `${A.stylePreview(s, 2, '#e6e7ea', 90)}<span></span>${s.lock ? '<em>🔒</em>' : ''}`;
+      d.innerHTML = `${A.stylePreview(s, 2, 'currentColor', 90)}<span></span>${s.lock ? '<em>🔒</em>' : ''}`;
       d.querySelector('span').textContent = s.name;
       d.onclick = () => { curId = s.id; renderAll(); };
       L.appendChild(d);
@@ -104,7 +104,7 @@
     $('lsNote').innerHTML = lock ? '<b>סגנון מובנה</b> – לא ניתן לשינוי. לחצו "שכפול" כדי ליצור עותק לעריכה.' : 'קטע באורך 0 עם קצוות <b>עגולים</b> יוצר נקודה. הקצוות העגולים והמרובעים מאריכים כל קטע בחצי עובי הקו מכל צד.';
     preview();
   }
-  function preview() { const s = sty(); if (s) $('lsPrev').innerHTML = A.stylePreview(s, +$('lsW').value || 2, '#e6e7ea', 300); }
+  function preview() { const s = sty(); if (s) $('lsPrev').innerHTML = A.stylePreview(s, +$('lsW').value || 2, 'currentColor', 300); }
   function renderAll() { renderList(); renderEdit(); }
   function readPairs() {
     const out = [], rows = $('lsPairs').querySelectorAll('.row');

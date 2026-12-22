@@ -12,7 +12,8 @@
     const vis = isG ? obj.visible !== false : obj.visible !== false;
     const lockOwn = !!obj.locked, lockInh = !isG && A.groupOf(obj) && A.groupOf(obj).locked;
     const thumb = isG ? '<span class="th folder">▣</span>' : obj.type === 'text' ? '<span class="th" style="font:bold 15px serif">T</span>' : obj.type === 'shape' ? '<span class="th" style="font-size:15px">◇</span>' : `<span class="th">${(A.srcFor ? A.srcFor(obj) : A.assets.urls[obj.asset]) ? `<img src="${A.srcFor ? A.srcFor(obj) : A.assets.urls[obj.asset]}" alt="">` : ''}</span>`;
-    r.innerHTML = `${isG ? `<span class="caret">${obj.collapsed ? '◂' : '▾'}</span>` : ''}<span class="eye${vis ? '' : ' off'}" title="הצגה/הסתרה">👁</span><span class="lk${lockOwn ? ' on' : ''}${lockInh ? ' inh' : ''}" title="נעילה">${lockOwn || lockInh ? '🔒' : '🔓'}</span>${thumb}<span class="nm"></span>${!isG && (obj.type === 'image' || obj.type === 'pdf') ? '<span class="edimg" title="עריכת צבע, ציור ומחיקה">🖼</span>' : ''}`;
+    r.innerHTML = `${isG ? `<span class="caret">${obj.collapsed ? '◂' : '▾'}</span>` : ''}<span class="eye${vis ? '' : ' off'}" title="הצגה/הסתרה">👁</span><span class="lk${lockOwn ? ' on' : ''}${lockInh ? ' inh' : ''}" title="נעילה">${lockOwn || lockInh ? '🔒' : '🔓'}</span>${thumb}<span class="nm"></span>${!isG && (obj.type === 'image' || obj.type === 'pdf') ? '<span class="edimg" title="עריכת צבע, ציור ומחיקה">🖼</span>' : ''}${!isG && obj.type === 'pdf' && A.pdfLayCount && A.pdfLayCount[obj.asset] > 0 ? '<span class="pdfl" title="ל-PDF הזה יש שכבות – לחצו לסרגל השכבות המפורט">☰</span>' : ''}`;
+    if (!isG && obj.type === 'pdf' && A.pdfLayers && A.pdfLayCount && A.pdfLayCount[obj.asset] === undefined) { A.pdfLayCount[obj.asset] = -1; A.pdfLayers(obj.asset).then(l => { A.pdfLayCount[obj.asset] = l.length; if (l.length) render(); }).catch(() => {}); }
     r.querySelector('.nm').textContent = obj.name;
     return r;
   }
@@ -40,22 +41,35 @@
   }
 
   /* ---------- לחיצות ---------- */
+  let anchorId = null;
   list.addEventListener('click', e => {
     if (justDragged) { justDragged = false; return; }
     const r = e.target.closest('.layer[data-id]'); if (!r) return;
     const kind = r.dataset.kind, id = r.dataset.id;
     const obj = kind === 'g' ? A.doc.groups.find(g => g.id === id) : A.doc.items.find(i => i.id === id);
     if (!obj) return;
-    if (A.fmtClickObj && !e.target.closest('.eye,.lk,.caret,.edimg') && A.fmtClickObj(kind, obj)) return;
+    if (A.fmtClickObj && !e.target.closest('.eye,.lk,.caret,.edimg,.pdfl') && A.fmtClickObj(kind, obj)) return;
     if (e.target.closest('.caret')) { obj.collapsed = !obj.collapsed; A.changed('struct'); return; }
     if (e.target.closest('.eye')) { obj.visible = obj.visible === false; A.changed('struct'); A.commit(); return; }
     if (e.target.closest('.lk')) { obj.locked = !obj.locked; A.changed('struct'); A.commit(); return; }
-    if (e.target.closest('.edimg')) { A.select(id, 'frame'); A.imgEdOpen && A.imgEdOpen(); return; }
-    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+    if (e.target.closest('.pdfl')) { const was = A.sel === id; A.select(id, 'frame'); A.pdfLayToggle && (was ? A.pdfLayToggle() : A.pdfLayOpen && A.pdfLayOpen()); return; }
+    if (e.target.closest('.edimg')) { const was = A.sel === id; A.select(id, 'frame'); A.imgEdToggle && (was ? A.imgEdToggle() : A.imgEdOpen && A.imgEdOpen()); return; }
+    if (e.shiftKey && anchorId && anchorId !== id) {   // Shift: טווח רציף מהשורה האחרונה שנבחרה (כמו בפוטושופ)
+      const rows = [...list.querySelectorAll('.layer[data-id]')], i1 = rows.findIndex(x => x.dataset.id === anchorId), i2 = rows.indexOf(r);
+      if (i1 >= 0 && i2 >= 0) {
+        const ids = new Set(), add = e.ctrlKey || e.metaKey ? A.selIds : [];
+        add.forEach(x => ids.add(x));
+        rows.slice(Math.min(i1, i2), Math.max(i1, i2) + 1).forEach(x => { if (x.dataset.kind === 'g') A.groupMembers(x.dataset.id).forEach(m => ids.add(m.id)); else ids.add(x.dataset.id); });
+        A.selectIds([...ids], null); return;
+      }
+    }
+    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+      anchorId = id;
       const ids = new Set(A.selIds), add = kind === 'g' ? A.groupMembers(id).map(m => m.id) : [id];
       if (add.every(x => ids.has(x))) add.forEach(x => ids.delete(x)); else add.forEach(x => ids.add(x));
       A.selectIds([...ids], null); return;
     }
+    anchorId = id;
     if (kind === 'g') A.selectGroup(id); else A.select(id, 'frame');
   });
   list.addEventListener('dblclick', e => {
@@ -68,7 +82,7 @@
   /* ---------- גרירה לשינוי סדר / העברה לקבוצה ---------- */
   list.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
-    const r = e.target.closest('.layer[data-id]'); if (!r || e.target.closest('.eye,.lk,.caret,.edimg')) return;
+    const r = e.target.closest('.layer[data-id]'); if (!r || e.target.closest('.eye,.lk,.caret,.edimg,.pdfl')) return;
     const x0 = e.clientX, y0 = e.clientY; let on = false, ghost = null, line = null, dst = null;
     const src = { kind: r.dataset.kind, id: r.dataset.id };
     const rowsEls = () => [...list.querySelectorAll('.layer[data-id]')];

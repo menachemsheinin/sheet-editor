@@ -28,6 +28,94 @@
     return { w: v.width * MM, h: v.height * MM, n: doc.numPages };
   };
   const variantOf = it => (it.pstyle && it.pstyle.mode === 'mono') ? 'mask' : (it.pstyle && it.pstyle.key ? 'key' : 'raw');
+  /* שכבות PDF (Optional Content): it.pstyle.hide = מזהי שכבות מוסתרות */
+  const hideOf = it => (it.pstyle && it.pstyle.hide && it.pstyle.hide.length) ? it.pstyle.hide : null;
+  const hideSig = it => { const h = hideOf(it); return h ? h.slice().sort().join(',') : ''; };
+  A.pdfHidden = hideOf;
+  A.pdfRenderOpts = async (assetId, hide) => {
+    if (!hide || !hide.length) return {};
+    const doc = await A.pdfDoc(assetId), cfg = await doc.getOptionalContentConfig();
+    hide.forEach(id => { try { cfg.setVisibility(id, false); } catch (e) {} });
+    return { optionalContentConfigPromise: Promise.resolve(cfg) };
+  };
+  const layCache = {};
+  A.pdfLayers = assetId => layCache[assetId] || (layCache[assetId] = layersOf(assetId));
+  const layersOf = async assetId => {
+    const doc = await A.pdfDoc(assetId), cfg = await doc.getOptionalContentConfig(), g = cfg && cfg.getGroups && cfg.getGroups();
+    if (!g) return [];
+    const ids = Object.keys(g), used = new Set(), out = [];
+    const ord = (cfg.getOrder && cfg.getOrder()) || null;
+    const walk = o => { (o || []).forEach(x => { if (typeof x === 'string') { if (g[x] && !used.has(x)) { used.add(x); out.push({ id: x, name: g[x].name || x, on: cfg.isVisible(x) }); } } else if (x && x.order) walk(x.order); }); };
+    walk(ord); ids.forEach(id => { if (!used.has(id)) out.push({ id, name: g[id].name || id, on: cfg.isVisible(id) }); });
+    return out;
+  };
+
+  /* ---- סגנון לכל שכבה: צבע / סוג קו / עובי. it.pstyle.lay = { מזהה: { c, d, w(pt על הגיליון) } } ----
+     כל שכבה מסוגננת מצוירת בנפרד עם עטיפה להקשר הציור שדורסת צבע, עובי וקווקוו בעת stroke/fill. */
+  const styledOf = s => !!s && (!!s.c || (!!s.d && s.d !== 'orig') || s.w > 0 || (s.t > 0 && s.t !== 1));
+  const laySt = it => { const L = it.pstyle && it.pstyle.lay; if (!L) return []; const h = new Set(hideOf(it) || []); return Object.keys(L).filter(id => !h.has(id) && styledOf(L[id])).map(id => ({ id, s: L[id] })); };
+  const laySig = it => { const st = laySt(it); return hideSig(it) + (st.length ? '#' + JSON.stringify(st) + '@' + Math.round(it.c.w) : ''); };
+  A.pdfCustom = it => !!hideOf(it) || laySt(it).length > 0;
+  const DASH = { solid: [], dash: [6, 3], dot: [1, 2.5], dashdot: [6, 2.5, 1, 2.5], long: [12, 4] };
+  function styledCtx(ctx, s, pxMm) {
+    const P = CanvasRenderingContext2D.prototype, wantPx = s.w > 0 ? s.w * 25.4 / 72 * pxMm : 0, K = { stroke: 1, strokeText: 1, fill: 0, fillText: 0, fillRect: 0, strokeRect: 1 }, W = {};
+    const isBg = a => { const m = ctx.getTransform(); return m.a === 1 && m.d === 1 && !m.b && !m.c && !m.e && !m.f && a[2] >= ctx.canvas.width && a[3] >= ctx.canvas.height; };
+    const kOf = () => { const m = ctx.getTransform(); return Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1; };
+    Object.keys(K).forEach(name => {
+      W[name] = (...a) => {
+        const sv = { lw: ctx.lineWidth, ss: ctx.strokeStyle, fs: ctx.fillStyle, dash: ctx.getLineDash(), cap: ctx.lineCap };
+        try {
+          if (name === 'fillRect' && isBg(a)) return P[name].apply(ctx, a);   // מילוי הרקע של pdf.js – לא נוגעים
+          const white = v => typeof v === 'string' && /^#f{3,6}$/i.test(v);     // מילוי לבן = "מחיקה" בשרטוט CAD, נשאר לבן
+          if (s.c) { if (!white(sv.ss)) ctx.strokeStyle = s.c; if (!white(sv.fs)) ctx.fillStyle = s.c; }
+          if (K[name]) {
+            const k = kOf(), lwPx = wantPx || ctx.lineWidth * k, lts = s.t > 0 ? s.t : 1;
+            if (wantPx) ctx.lineWidth = wantPx / k;
+            if (s.d && s.d !== 'orig') { ctx.setLineDash((DASH[s.d] || []).map(v => v * lwPx / k * lts)); if (s.d === 'dot') ctx.lineCap = 'round'; }
+            else if (lts !== 1 && sv.dash.length) { ctx.setLineDash(sv.dash.map(v => v * lts)); ctx.lineDashOffset = ctx.lineDashOffset * lts; }
+          }
+          return P[name].apply(ctx, a);
+        } finally { ctx.lineWidth = sv.lw; ctx.strokeStyle = sv.ss; ctx.fillStyle = sv.fs; ctx.setLineDash(sv.dash); ctx.lineCap = sv.cap; }
+      };
+    });
+    Object.keys(W).forEach(n => { ctx[n] = W[n]; });      // מאפיינים עצמיים על ההקשר: אין עלות לשאר הקריאות
+    return ctx;
+  }
+  const unstyleCtx = ctx => ['stroke', 'strokeText', 'fill', 'fillText', 'fillRect', 'strokeRect'].forEach(n => { delete ctx[n]; });
+  const freeCache = new WeakMap();
+  async function hasUnlayered(pg) {   // האם יש בעמוד ציור מחוץ לכל שכבה (לפי רשימת הפעולות)
+    if (freeCache.has(pg)) return freeCache.get(pg);
+    const O = pdfjsLib.OPS, ol = await pg.getOperatorList(), draw = new Set([O.stroke, O.fill, O.eoFill, O.fillStroke, O.eoFillStroke, O.closeStroke, O.closeFillStroke, O.closeEOFillStroke, O.showText, O.showSpacedText, O.paintImageXObject, O.paintInlineImageXObject, O.paintImageMaskXObject, O.shadingFill].filter(x => x !== undefined));
+    let depth = 0, stack = [], free = false;
+    for (let i = 0; i < ol.fnArray.length && !free; i++) {
+      const f = ol.fnArray[i];
+      if (f === O.beginMarkedContentProps) { const a = ol.argsArray[i]; const oc = a && a[0] === 'OC'; stack.push(oc); if (oc) depth++; }
+      else if (f === O.beginMarkedContent) stack.push(false);
+      else if (f === O.endMarkedContent) { if (stack.pop()) depth--; }
+      else if (!depth && draw.has(f)) free = true;
+    }
+    freeCache.set(pg, free); return free;
+  }
+  /* מצייר עמוד PDF על קנבס, עם שכבות מוסתרות ושכבות מסוגננות. pxMm = פיקסלים למ"מ גיליון בקנבס */
+  A.pdfDrawPage = async (it, pg, c, vp, transform, pxMm) => {
+    const ctx = c.getContext('2d', { willReadFrequently: true }), hide = hideOf(it) || [], st = laySt(it);
+    const base = Object.assign({ viewport: vp, background: 'rgba(0,0,0,0)' }, transform ? { transform } : {});
+    if (!st.length) { await pg.render(Object.assign({ canvasContext: ctx }, base, await A.pdfRenderOpts(it.asset, hide))).promise; return; }
+    const ids = (await A.pdfLayers(it.asset)).map(l => l.id);
+    await pg.render(Object.assign({ canvasContext: ctx }, base, await A.pdfRenderOpts(it.asset, hide.concat(st.map(x => x.id))))).promise;
+    const mk = () => { const x = document.createElement('canvas'); x.width = c.width; x.height = c.height; return x; };
+    const N = mk(), L = mk();
+    const hasFree = await hasUnlayered(pg);
+    if (hasFree) await pg.render(Object.assign({ canvasContext: N.getContext('2d') }, base, await A.pdfRenderOpts(it.asset, ids))).promise;   // תוכן שאינו שייך לשום שכבה
+    for (const { id, s } of st) {
+      const lx = L.getContext('2d'); lx.setTransform(1, 0, 0, 1, 0, 0); lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, L.width, L.height);
+      await pg.render(Object.assign({ canvasContext: styledCtx(lx, s, pxMm) }, base, await A.pdfRenderOpts(it.asset, ids.filter(x => x !== id)))).promise;
+      unstyleCtx(lx);
+      if (hasFree) { lx.globalCompositeOperation = 'destination-out'; lx.drawImage(N, 0, 0); }
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(L, 0, 0); ctx.restore();
+    }
+    N.width = N.height = L.width = L.height = 0;
+  };
   /* איכות תצוגה על המסך: draft/normal/high = צפיפות קבועה; auto = לפי הזום הנוכחי */
   const QDPI = { draft: 72, normal: 150, high: 300 };
   A.pdfQ = localStorage.getItem('sheets.pdfq') || 'auto';
@@ -39,15 +127,15 @@
   A.setPdfQ = q => { A.pdfQ = q; localStorage.setItem('sheets.pdfq', q); A.syncItems && A.syncItems(); };
   let qt = null;
   A.on('view', () => { if (A.pdfQ !== 'auto' || !A.doc.items.some(i => i.type === 'pdf')) return; clearTimeout(qt); qt = setTimeout(() => A.syncItems && A.syncItems(), 400); });
-  A.pdfPxInfo = it => { const e = cache[`${it.asset}|${it.page}|${variantOf(it)}`]; return e ? { px: e.px, dpi: Math.round(e.px / (it.c.w / 25.4)) } : null; };
+  A.pdfPxInfo = it => { const e = cache[`${it.asset}|${it.page}|${variantOf(it)}|${laySig(it)}`]; return e ? { px: e.px, dpi: Math.round(e.px / (it.c.w / 25.4)) } : null; };
 
   A.srcFor = it => {
     if (it.type !== 'pdf') return baseSrc(it);
     if (!baseSrc(it) || !A.pdfOK) return null;
-    const variant = variantOf(it), base = `${it.asset}|${it.page}|${variant}`, need = bucketPx(it), e = cache[base];
+    const variant = variantOf(it), base = `${it.asset}|${it.page}|${variant}|${laySig(it)}`, need = bucketPx(it), e = cache[base];
     if (e && e.px >= need) { lastUrl[it.id] = e.url; return e.url; }
     if (!want[base] || want[base].px < need) {
-      want[base] = { px: need, asset: it.asset, page: it.page, variant };
+      want[base] = { px: need, asset: it.asset, page: it.page, variant, pstyle: JSON.parse(JSON.stringify(it.pstyle || {})), cw: it.c.w };
       clearTimeout(timer); timer = setTimeout(flush, 250);
     }
     return (e && e.url) || lastUrl[it.id] || null;
@@ -55,10 +143,12 @@
   function flush() {
     Object.keys(want).forEach(base => {
       const w = want[base]; delete want[base];
-      queue = queue.then(() => doRender(base, w)).catch(err => { console.error('PDF render', err); A.toast('שגיאה ברינדור ה-PDF: ' + (err && err.message || err)); });
+      A.pdfBusy = (A.pdfBusy || 0) + 1; A.emit('pdfbusy');
+      queue = queue.then(() => doRender(base, w)).finally(() => { A.pdfBusy--; A.emit('pdfbusy'); }).catch(err => { console.error('PDF render', err); A.toast('שגיאה ברינדור ה-PDF: ' + (err && err.message || err)); });
     });
   }
-  async function renderRaw(assetId, pageNo, px) {
+  async function renderRaw(w) {
+    const assetId = w.asset, pageNo = w.page, px = w.px, fake = { asset: w.asset, pstyle: w.pstyle, c: { w: w.cw } };
     const doc = await A.pdfDoc(assetId), pg = await doc.getPage(pageNo), v1 = pg.getViewport({ scale: 1 });
     let scale = px / v1.width;
     const area = v1.width * scale * v1.height * scale;
@@ -66,7 +156,7 @@
     const vp = pg.getViewport({ scale });
     const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
     const ctx = c.getContext('2d', { willReadFrequently: true });
-    await pg.render({ canvasContext: ctx, viewport: vp, background: 'rgba(0,0,0,0)' }).promise;
+    await A.pdfDrawPage(fake, pg, c, vp, null, c.width / w.cw);
     return c;
   }
   function process(c, variant) {
@@ -87,13 +177,91 @@
     ctx.putImageData(id, 0, 0);
   }
   async function doRender(base, w) {
-    const c = await renderRaw(w.asset, w.page, w.px);
+    const c = await renderRaw(w);
     if (w.variant !== 'raw') process(c, w.variant);
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
     c.width = c.height = 0;
     const old = cache[base]; cache[base] = { url: URL.createObjectURL(blob), px: w.px };
     if (old) setTimeout(() => URL.revokeObjectURL(old.url), 4000);
     A.syncItems();
+  }
+
+  /* ---- חדות בזום: אריח ברזולוציה מלאה לאזור הגלוי בלבד ----
+     התמונה הבסיסית מוגבלת לתקרת פיקסלים לכל העמוד. כשמתקרבים מעבר לה, מציירים מחדש רק את החלק שעל המסך
+     (עם שוליים) ומניחים אותו מעל התמונה הבסיסית, באותה הנדסה (מיקום, גודל וסיבוב). בלי תקרה על העמוד כולו. */
+  const TILE_MAX = 24e6, tiles = {};
+  let tTimer = null, tTok = 0, tBusy = false;
+  const tileKey = it => [it.asset, it.page, variantOf(it), JSON.stringify(it.pstyle || null), JSON.stringify(it.fx || null), it.x, it.y, it.w, it.h, it.rot, it.frot, it.c.cx, it.c.cy, it.c.w, it.c.h, it.c.rot].join('|');
+  /* "מיושן": עדיין אין תמונה בסיסית לסגנון הנוכחי (שכבות/צבע שהשתנו). אז מציירים מיד אריח של האזור הנראה בלבד, ומסתירים את הבסיס הישן */
+  const isStale = it => { const e = cache[`${it.asset}|${it.page}|${variantOf(it)}|${laySig(it)}`]; return !e; };
+  const showBase = id => { const el = A.domOf && A.domOf(id), im = el && el.children[0]; if (im) im.style.visibility = ''; };
+  const dropTile = (id, keepBase) => { const t = tiles[id]; if (!t) return; if (t.stale && !keepBase) showBase(id); t.wrap.remove(); t.cv.width = t.cv.height = 0; delete tiles[id]; };
+  A.pdfTileHook = it => {
+    const t = tiles[it.id], stale = isStale(it);
+    if (t && t.stale && !stale) { t.stale = false; const el = A.domOf(it.id), im = el && el.children[0]; if (im && im.decode) im.decode().catch(() => { }).then(() => showBase(it.id)); else showBase(it.id); }   // הבסיס החדש מוכן
+    if (t && t.key !== tileKey(it) && !stale) dropTile(it.id);
+    schedTiles(stale ? 0 : 350);
+  };
+  function schedTiles(ms) { clearTimeout(tTimer); tTimer = setTimeout(runTiles, ms == null ? 350 : ms); }
+  A.on('view', schedTiles);
+  const angOf = el => { const t = getComputedStyle(el).transform; if (!t || t === 'none') return 0; const m = new DOMMatrix(t); return Math.atan2(m.b, m.a); };
+  async function runTiles() {
+    if (tBusy) { schedTiles(40); return; }
+    tBusy = true; const tok = ++tTok;
+    try {
+      const stage = document.getElementById('canvas'); if (!stage) return;
+      const vr = stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, ok = new Set();
+      for (const it of A.doc.items) {
+        if (tok !== tTok) return;
+        const stale = it.type === 'pdf' && isStale(it);
+        if (it.type !== 'pdf' || !A.pdfOK || (A.pdfQ !== 'auto' && A.pdfQ !== 'high' && !stale)) continue;
+        const el = A.domOf && A.domOf(it.id); if (!el || !el.isConnected || el.style.display === 'none') continue;
+        if (it.paint || (it.fx && it.fx.mask)) continue;     // ציור/מחיקה או עריכה באזור בחירה צמודים לפיקסלי התמונה הבסיסית – נשארים איתה
+        const img = el.children[0], pi = A.pdfPxInfo(it) || (stale ? { px: 0 } : null); if (!img || !pi) continue;
+        const wcss = it.c.w * A.PX * A.view.s, hcss = it.c.h * A.PX * A.view.s, totW = wcss * dpr, totH = hcss * dpr;
+        if (!stale && pi.px >= totW * 0.92) { continue; }    // הבסיס מספיק חד
+        const fr = el.getBoundingClientRect(), ir = img.getBoundingClientRect();
+        const x0 = Math.max(vr.left, fr.left), x1 = Math.min(vr.right, fr.right), y0 = Math.max(vr.top, fr.top), y1 = Math.min(vr.bottom, fr.bottom);
+        if (x1 <= x0 || y1 <= y0) { continue; }
+        const R = angOf(el) + angOf(img), cs = Math.cos(R), sn = Math.sin(R), cx = ir.left + ir.width / 2, cy = ir.top + ir.height / 2;
+        let u0 = 9, v0 = 9, u1 = -9, v1 = -9;
+        for (const [px, py] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
+          const dx = px - cx, dy = py - cy, u = (dx * cs + dy * sn) / wcss + .5, v = (-dx * sn + dy * cs) / hcss + .5;
+          u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+        }
+        const padU = (u1 - u0) * .15, padV = (v1 - v0) * .15;
+        u0 = Math.max(0, u0 - padU); v0 = Math.max(0, v0 - padV); u1 = Math.min(1, u1 + padU); v1 = Math.min(1, v1 + padV);
+        if (u1 <= u0 || v1 <= v0) continue;
+        const key = tileKey(it), old = tiles[it.id];
+        // האריח הקיים עדיין מכסה את הגלוי בחדות מספקת – לא מציירים מחדש
+        if (old && old.key === key && old.u0 <= u0 + padU * .7 && old.u1 >= u1 - padU * .7 && old.v0 <= v0 + padV * .7 && old.v1 >= v1 - padV * .7 && old.tot >= totW * 0.92 && !!old.stale === stale) { ok.add(it.id); continue; }
+        // רינדור
+        let k = 1; const cw0 = (u1 - u0) * totW, ch0 = (v1 - v0) * totH;
+        if (cw0 * ch0 > TILE_MAX) k = Math.sqrt(TILE_MAX / (cw0 * ch0));
+        const tw = totW * k, th = totH * k;
+        const pu0 = Math.floor(u0 * tw) / tw, pv0 = Math.floor(v0 * th) / th;
+        const cw = Math.ceil((u1 - pu0) * tw), ch = Math.ceil((v1 - pv0) * th), pu1 = pu0 + cw / tw, pv1 = pv0 + ch / th;
+        if (!stale && k * totW <= pi.px) continue;           // לא נשיג חדות טובה מהבסיס
+        const doc = await A.pdfDoc(it.asset), pg = await doc.getPage(it.page), vp = pg.getViewport({ scale: 1 });
+        const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        await A.pdfDrawPage(it, pg, c, vp, [tw / vp.width, 0, 0, th / vp.height, -pu0 * tw, -pv0 * th], tw / it.c.w);
+        if (tok !== tTok) { c.width = c.height = 0; return; }
+        const variant = variantOf(it); if (variant !== 'raw') process(c, variant);
+        if (A.fxOn && A.fxOn(it)) A.fxCanvas(c, A.fxEff(it));   // אותה עריכת צבע כמו בתמונה הבסיסית (היפוך, בהירות, צביעה...)
+        if (tileKey(it) !== key || !el.isConnected) { c.width = c.height = 0; continue; }
+        dropTile(it.id, stale);
+        const wrap = document.createElement('div'); wrap.className = 'pdftile'; const is = img.style;
+        wrap.style.cssText = `left:${is.left};top:${is.top};width:${is.width};height:${is.height};transform:${is.transform};filter:${is.filter || 'none'}`;
+        c.style.cssText = `left:${pu0 * 100}%;top:${pv0 * 100}%;width:${(pu1 - pu0) * 100}%;height:${(pv1 - pv0) * 100}%`;
+        wrap.appendChild(c); el.appendChild(wrap);
+        tiles[it.id] = { wrap, cv: c, key, u0: pu0, u1: pu1, v0: pv0, v1: pv1, tot: tw, stale };
+        if (stale) img.style.visibility = 'hidden';
+        ok.add(it.id);
+      }
+      for (const id of Object.keys(tiles)) if (!ok.has(id)) dropTile(id);   // לא נדרש יותר (התרחקות, מחוץ למסך, נמחק)
+    } catch (e) { console.error('PDF tile', e); }
+    finally { tBusy = false; }
   }
 
   // ---- מסנן SVG לצביעת קווים (צבע אחד) – מתעדכן חי ----
@@ -290,6 +458,7 @@
     <div class="row"><label></label><span id="pdfQInfo" style="color:var(--mut);font-size:11px"></span></div>
     ${it.npages > 1 ? `<div class="row"><label>עמוד</label><input data-pk="page" type="number" min="1" max="${it.npages}" step="1" style="max-width:70px"><span class="u">מתוך ${it.npages}</span></div>` : ''}
     <div class="row"><label>צבע קווים</label><div class="seg" id="pdfMode"><button data-m="original">מקורי</button><button data-m="mono">צבע אחד</button></div><input type="color" id="pdfColor" style="flex:none;width:34px;padding:0;border:0;background:none"></div>
+    ${A.pdfLayHtml ? A.pdfLayHtml(it) : ''}
     <div class="row"><label></label><span style="color:var(--mut);font-size:11px">הרקע הלבן שקוף. "הכפלה" בשכבות מיועדת לשרטוט על רקע צבעוני.</span></div></div>`;
   A.pdfPanelBind = (box, it) => {
     const $ = s => box.querySelector(s); if (!$('#pdfOrigDD')) return;
@@ -303,6 +472,7 @@
       set: v => { const i = gi(); let t = null; if (v === 'custom') t = A.askScale(A.pdfEff(i)); else if (v !== 'cur') t = +v; if (t) { A.pdfSetTarget(i, t); } }
     });
     box.querySelectorAll('#pdfQ button').forEach(b => b.onclick = () => { A.setPdfQ(b.dataset.q); A.touch(false); });
+    if (A.pdfLayBind) A.pdfLayBind(box, it);
     $('#pdfCal').onclick = () => A.calibrate(gi());
     $('#pdfReset').onclick = () => { const i = gi(); i.c.w = i.nat.w; i.c.h = i.nat.h; A.touch(true); };
     box.querySelectorAll('#pdfMode button').forEach(b => b.onclick = () => { const i = gi(); i.pstyle = i.pstyle || {}; i.pstyle.mode = b.dataset.m; A.touch(true); });
@@ -316,7 +486,7 @@
     q('#pdfOrigDD').querySelector('.ddcur').textContent = A.fmtScale(it.orig);
     q('#pdfEffDD').querySelector('.ddcur').textContent = A.fmtScale(A.pdfEff(it)) + (A.pdfDistorted(it) ? ' (מעוות!)' : '');
     box.querySelectorAll('#pdfQ button').forEach(b => b.classList.toggle('on', b.dataset.q === A.pdfQ));
-    const pi = A.pdfPxInfo(it); q('#pdfQInfo').textContent = (pi ? `מוצג כעת: ${pi.px}px ≈ ${pi.dpi} dpi · ` : '') + 'הייצוא תמיד וקטורי';
+    const pi = A.pdfPxInfo(it); q('#pdfQInfo').textContent = (pi ? `מוצג כעת: ${pi.px}px ≈ ${pi.dpi} dpi · ` : '') + (A.pdfCustom(it) ? 'שכבות מותאמות: הייצוא כרסטר 300 dpi' : 'הייצוא תמיד וקטורי');
     const m = (it.pstyle && it.pstyle.mode) || 'original';
     box.querySelectorAll('#pdfMode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     if (document.activeElement !== q('#pdfColor')) q('#pdfColor').value = (it.pstyle && it.pstyle.color) || '#000000';
@@ -335,7 +505,7 @@
     let scale = px / v1.width; const area = v1.width * v1.height * scale * scale; if (area > 36e6) scale *= Math.sqrt(36e6 / area);
     const vp = pg.getViewport({ scale }), c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
     const ctx = c.getContext('2d', { willReadFrequently: true });
-    await pg.render({ canvasContext: ctx, viewport: vp, background: 'rgba(0,0,0,0)' }).promise;
+    await A.pdfDrawPage(it, pg, c, vp, null, c.width / it.c.w);
     const id = ctx.getImageData(0, 0, c.width, c.height), d = id.data;
     for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255, m = Math.min(d[i] * a + 255 * (1 - a), d[i + 1] * a + 255 * (1 - a), d[i + 2] * a + 255 * (1 - a)); d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = 255 - m; }
     ctx.putImageData(id, 0, 0); ctx.globalCompositeOperation = 'source-in'; ctx.fillStyle = (it.pstyle && it.pstyle.color) || '#000'; ctx.fillRect(0, 0, c.width, c.height);

@@ -96,6 +96,15 @@
   /* ---- תצוגה על המסך: מקור → URL מעובד (מטמון, אחד לכל פריט) ---- */
   const done = {}, last = {}, busy = {}; let q = Promise.resolve();
   const loadImg = url => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  const qcache = new Map();
+  const quickBase = async url => {
+    let c = qcache.get(url); if (c) { qcache.delete(url); qcache.set(url, c); return c; }
+    const img = await loadImg(url), k = Math.min(1, 900 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    qcache.set(url, c); if (qcache.size > 6) { const o = qcache.keys().next().value; const oc = qcache.get(o); qcache.delete(o); oc.width = oc.height = 0; }
+    return c;
+  };
   A.fxSrc = (it, url) => {
     const quick = !!A.fxQuick, key = url + '|' + sigOf(A.fxEff(it)) + '|' + paintSig(it) + ((it.fx && it.fx.mask && A.fxMaskGet(it.fx.mask)) ? '|M' : '') + (quick ? '|q' : '');
     if (done[key]) { last[it.id] = done[key]; return done[key]; }
@@ -104,12 +113,15 @@
       const f = JSON.parse(sigOf(A.fxEff(it))), pit = it, pp = it.paint;
       q = q.then(async () => {
         if (busy[it.id] !== key) return;           // כבר נדחק ע"י ערך חדש יותר
-        const img = await loadImg(url), w = img.naturalWidth || 1000, h = img.naturalHeight || 1000;
-        const cv = A.fxFromBitmap(img, f, quick ? 900 : 4096);   // בזמן גרירת סליידר – תצוגה מהירה ברזולוציה נמוכה, ובסיום – מלאה void w; void h;
+        // בזמן גרירה: מקור מוקטן (900px) שנשמר בזיכרון – לא טוענים ולא מפענחים את הקובץ המקורי בכל תזוזה
+        const src = quick ? await quickBase(url) : await loadImg(url);
+        const cv = A.fxFromBitmap(src, f, quick ? 900 : 4096);   // בזמן גרירת סליידר – תצוגה מהירה ברזולוציה נמוכה, ובסיום – מלאה void w; void h;
         if (pp) await A.paintApply({ paint: pp }, cv);
-        const blob = await new Promise(r => cv.toBlob(r, 'image/png')); cv.width = cv.height = 0;
-        const u = URL.createObjectURL(blob);
-        const old = done[it.id + '#']; if (old) { const o = old; setTimeout(() => { URL.revokeObjectURL(o.url); delete done[o.key]; }, 3000); }
+        // גרירה: קידוד סינכרוני (toDataURL, ~20ms) – toBlob האסינכרוני מאחר בכשנייה; בסיום: Blob כרגיל
+        let u;
+        if (quick) { u = cv.toDataURL('image/png'); cv.width = cv.height = 0; }
+        else { const blob = await new Promise(r => cv.toBlob(r, 'image/png')); cv.width = cv.height = 0; u = URL.createObjectURL(blob); }
+        const old = done[it.id + '#']; if (old) { const o = old; setTimeout(() => { if (o.url.startsWith('blob:')) URL.revokeObjectURL(o.url); delete done[o.key]; }, 3000); }
         done[key] = u; done[it.id + '#'] = { url: u, key };
         if (busy[it.id] === key) A.syncItems();
       }).catch(e => { console.error('fx', e); });
@@ -124,16 +136,16 @@
     const doc = await A.pdfDoc(it.asset), pg = await doc.getPage(it.page), v1 = pg.getViewport({ scale: 1 });
     let scale = px / v1.width; const area = v1.width * v1.height * scale * scale; if (area > 36e6) scale *= Math.sqrt(36e6 / area);
     const vp = pg.getViewport({ scale }), c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
-    await pg.render({ canvasContext: c.getContext('2d', { willReadFrequently: true }), viewport: vp, background: 'rgba(0,0,0,0)' }).promise;
+    await A.pdfDrawPage(it, pg, c, vp, null, c.width / it.c.w);
     return A.paintApply(it, A.fxCanvas(c, A.fxEff(it)));
   };
 
   /* ---- לוח "עריכת צבע" ---- */
   const DEF = () => ({ bri: 0, con: 0, gray: false, inv: false, mono: { on: false, color: '#000000' }, key: { on: false, tol: 12 }, rep: [] });
   const fxOf = it => { if (!it.fx) it.fx = DEF(); const f = it.fx; f.mono = f.mono || { on: false, color: '#000000' }; f.key = f.key || { on: false, tol: 12 }; f.rep = f.rep || []; return f; };
+  A.fxEnsure = fxOf;
   const rng = (k, label, min, max) => `<div class="row fxr"><label>${label}</label><input type="range" data-fx="${k}" min="${min}" max="${max}" step="1"><b class="fxv" data-fv="${k}"></b></div>`;
   A.fxHtml = it => `<div class="pdbox" id="fxBox"><h4>עריכת צבע <span style="font-weight:normal;color:var(--mut)">· המקור לא משתנה</span></h4>
-    ${rng('bri', 'בהירות', -100, 100)}${rng('con', 'ניגודיות', -100, 100)}
     <div class="row"><label>גוון</label><div class="seg"><button data-fxt="gray" title="שחור-לבן (גווני אפור)">שחור-לבן</button><button data-fxt="inv" title="היפוך צבעים (נגטיב)">היפוך</button></div></div>
     <div class="row"><label>צבע אחד</label><label class="chk"><input type="checkbox" data-fxc="mono"> קווים כהים בצבע:</label><input type="color" data-fxm="color"></div>
     <div class="row"><label>רקע לבן</label><label class="chk"><input type="checkbox" data-fxc="key"> הסרה (שקוף)</label></div>
@@ -155,8 +167,6 @@
     const rerender = () => { $('#fxReps').innerHTML = repsHtml(fxOf(gi())); };
     const soft = () => {
       const f = fxOf(gi());
-      $('[data-fx="bri"]').value = f.bri; $('[data-fv="bri"]').textContent = f.bri;
-      $('[data-fx="con"]').value = f.con; $('[data-fv="con"]').textContent = f.con;
       $('[data-fx="keytol"]').value = f.key.tol; $('[data-fv="keytol"]').textContent = f.key.tol;
       $('[data-fxt="gray"]').classList.toggle('on', !!f.gray); $('[data-fxt="inv"]').classList.toggle('on', !!f.inv);
       $('[data-fxc="mono"]').checked = !!f.mono.on; $('[data-fxc="key"]').checked = !!f.key.on;

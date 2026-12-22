@@ -57,7 +57,7 @@
   };
 
   const ic = (k) => {
-    const L = '#e6e7ea', F = '#7fb0ff', s = (x) => `<svg width="18" height="18" viewBox="0 0 18 18">${x}</svg>`;
+    const L = 'currentColor', F = '#7fb0ff', s = (x) => `<svg width="18" height="18" viewBox="0 0 18 18">${x}</svg>`;
     const r = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${F}"/>`, ln = (x1, y1, x2, y2) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${L}" stroke-width="1.5"/>`;
     return s({
       l: ln(2, 1, 2, 17) + r(4, 3, 11, 4) + r(4, 11, 7, 4), c: ln(9, 1, 9, 17) + r(3, 3, 12, 4) + r(5, 11, 8, 4), r: ln(16, 1, 16, 17) + r(3, 3, 11, 4) + r(7, 11, 7, 4),
