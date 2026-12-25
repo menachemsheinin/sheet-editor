@@ -34,19 +34,67 @@
   };
   A.styleById = id => A.doc.lineStyles.find(s => s.id === id) || A.doc.lineStyles[0];
 
-  A.doc = Object.assign(def(), load());
-  A.ensureStyles(A.doc);
+  A.uid = () => Math.random().toString(36).slice(2, 9);
+
+  /* פרויקט = כמה גיליונות. A.doc הוא תמיד הגיליון הפעיל (כל שאר הקוד ממשיך לעבוד עליו כרגיל) */
+  const KEY2 = 'sheets.proj.v2';
+  function loadProj() {
+    try { const p = JSON.parse(localStorage.getItem(KEY2)); if (p && p.sheets && p.sheets.length) return p; } catch (e) { }
+    return { cur: 0, sheets: [{ id: A.uid(), name: 'גיליון 1', doc: Object.assign(def(), load()) }] };
+  }
+  const P0 = loadProj();
+  A.sheets = P0.sheets.map((s, i) => ({ id: s.id || A.uid(), name: s.name || ('גיליון ' + (i + 1)), doc: Object.assign(def(), s.doc), hist: null, hi: 0 }));
+  A.cur = Math.min(Math.max(P0.cur | 0, 0), A.sheets.length - 1);
+  A.sheets.forEach(s => A.ensureStyles(s.doc));
+  A.doc = A.sheets[A.cur].doc;
 
   let t;
+  const saveNow = () => { try { if (!A.swapping) A.sheets[A.cur].doc = A.doc; localStorage.setItem(KEY2, JSON.stringify({ cur: A.cur, sheets: A.sheets.map(s => ({ id: s.id, name: s.name, doc: s.doc })) })); } catch (e) { } };
+  A.swapping = 0;   // בזמן ייצוא של כמה גיליונות A.doc מוחלף זמנית: אסור לכתוב אותו חזרה לגיליון הפעיל
   A.changed = what => {
+    if (!A.swapping) A.sheets[A.cur].doc = A.doc;
     A.emit('doc', what);
     clearTimeout(t);
-    t = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(A.doc)); } catch (e) { } }, 300);
+    t = setTimeout(saveNow, 300);
   };
-  A.loadDoc = d => { A.doc = Object.assign(def(), d); A.ensureStyles(A.doc); A.initHistory(); A.emit('doc', 'page'); A.changed('load'); };
-  A.resetDoc = () => { A.doc = def(); A.ensureStyles(A.doc); A.changed('page'); A.commit(); };
+  A.saveNow = saveNow;
+  A.loadDoc = d => { A.doc = Object.assign(def(), d); A.ensureStyles(A.doc); A.sheets[A.cur].doc = A.doc; A.initHistory(); A.emit('doc', 'page'); A.changed('load'); };
+  A.resetDoc = () => { A.doc = def(); A.ensureStyles(A.doc); A.sheets[A.cur].doc = A.doc; A.changed('page'); A.commit(); };
+  A.assetIds = docs => [...new Set((docs || A.sheets.map(s => s.doc)).flatMap(d => (d.items || []).flatMap(i => [i.asset, i.paint && i.paint.pa, i.paint && i.paint.ea, i.fx && i.fx.mask])).filter(Boolean))];
 
-  A.uid = () => Math.random().toString(36).slice(2, 9);
+  /* ניהול גיליונות */
+  const stash = () => { const s = A.sheets[A.cur]; s.doc = A.doc; s.hist = hist; s.hi = hi; };
+  function enter(i) {
+    A.cur = i; const s = A.sheets[i]; A.doc = s.doc; A.ensureStyles(A.doc);
+    if (s.hist) { hist = s.hist; hi = s.hi; } else { hist = [JSON.stringify(A.doc)]; hi = 0; }
+    if (A.setSelNone) A.setSelNone();
+    A.emit('doc', 'page'); A.emit('sheets'); A.fit && A.fit(); A.changed('sheet');
+  }
+  A.switchSheet = i => { if (i === A.cur || i < 0 || i >= A.sheets.length) return; stash(); enter(i); };
+  A.addSheet = (copyIdx) => {
+    stash();
+    const src = copyIdx != null ? JSON.parse(JSON.stringify(A.sheets[copyIdx].doc)) : Object.assign(def(), { paper: A.doc.paper, w: A.doc.w, h: A.doc.h, unit: A.doc.unit, margin: A.doc.margin, bg: A.doc.bg, lineStyles: JSON.parse(JSON.stringify(A.doc.lineStyles || [])) });
+    if (copyIdx != null) { src.items.forEach(it => { it.id = A.uid(); }); src.groups = []; delete src.pose3d; }
+    const name = copyIdx != null ? A.sheets[copyIdx].name + ' (עותק)' : 'גיליון ' + (A.sheets.length + 1);
+    A.sheets.splice(A.cur + 1, 0, { id: A.uid(), name, doc: src, hist: null, hi: 0 });
+    enter(A.cur + 1);
+  };
+  A.delSheet = i => {
+    if (A.sheets.length < 2) return false;
+    stash(); A.sheets.splice(i, 1);
+    enter(Math.min(i < A.cur ? A.cur - 1 : A.cur, A.sheets.length - 1)); return true;
+  };
+  A.renameSheet = (i, n) => { n = (n || '').trim(); if (n) { A.sheets[i].name = n; A.emit('sheets'); A.changed('sheetname'); } };
+  A.moveSheet = (from, to) => {
+    if (from === to || to < 0 || to >= A.sheets.length) return;
+    stash(); const curS = A.sheets[A.cur], [m] = A.sheets.splice(from, 1); A.sheets.splice(to, 0, m);
+    A.cur = A.sheets.indexOf(curS); A.emit('sheets'); A.changed('sheetorder');
+  };
+  /* פתיחת פרויקט שלם (מקובץ) */
+  A.loadProject = (docs, names, cur) => {
+    A.sheets = docs.map((d, i) => { const dd = Object.assign(def(), d); A.ensureStyles(dd); return { id: A.uid(), name: (names && names[i]) || ('גיליון ' + (i + 1)), doc: dd, hist: null, hi: 0 }; });
+    enter(Math.min(Math.max(cur | 0, 0), A.sheets.length - 1));
+  };
 
   /* היסטוריה (Undo/Redo): תמונות מצב של כל המסמך */
   let hist = [], hi = 0;
@@ -60,7 +108,7 @@
     hi = hist.length - 1;
     A.changed('commit');
   };
-  function restore() { A.doc = JSON.parse(hist[hi]); A.ensureStyles(A.doc); A.emit('doc', 'restore'); A.changed('restore'); }
+  function restore() { A.doc = JSON.parse(hist[hi]); A.ensureStyles(A.doc); A.sheets[A.cur].doc = A.doc; A.emit('doc', 'restore'); A.changed('restore'); }
   A.undo = () => { if (hi > 0) { hi--; restore(); return true; } };
   A.redo = () => { if (hi < hist.length - 1) { hi++; restore(); return true; } };
 
@@ -101,8 +149,7 @@
   };
   A.ready = (async () => {
     await A.assets.open();
-    const ids = [...new Set((A.doc.items || []).flatMap(i => [i.asset, i.paint && i.paint.pa, i.paint && i.paint.ea, i.fx && i.fx.mask]).filter(Boolean))];
-    await Promise.all(ids.map(A.assets.load));
+    await Promise.all(A.assetIds().map(A.assets.load));
   })();
 
   // המרות ועיצוב

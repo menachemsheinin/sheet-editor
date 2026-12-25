@@ -86,7 +86,7 @@
 
   /* ---- הקטנת גודל הקובץ ---- */
   const usedIds = (d) => [...new Set((d.items || []).flatMap(i => [i.asset, i.paint && i.paint.pa, i.paint && i.paint.ea, i.fx && i.fx.mask]).filter(Boolean))];
-  async function totalBytes() { let n = 0; for (const id of usedIds(A.doc)) { const r = await A.assets.get(id); if (r && r.blob) n += r.blob.size; } return n; }
+  async function totalBytes() { let n = 0; for (const id of A.assetIds()) { const r = await A.assets.get(id); if (r && r.blob) n += r.blob.size; } return n; }
   async function compress(opt, progress) {
     const D = A.doc, by = {}; D.items.filter(i => i.type === 'image').forEach(i => (by[i.asset] = by[i.asset] || []).push(i));
     const before = await totalBytes(); let changed = 0, k = 0; const ids = Object.keys(by);
@@ -120,7 +120,7 @@
     if (changed) { A.changed('struct'); A.syncItems(); A.commit(); }
     let freed = 0;
     if (opt.purge) {
-      A.histReset(); const keep = new Set(usedIds(A.doc)), all = await A.assets.keys();
+      A.histReset(); const keep = new Set(A.assetIds()), all = await A.assets.keys();
       for (const id of all) if (!keep.has(id)) { const r = await A.assets.get(id); freed += r && r.blob ? r.blob.size : 0; await A.assets.del(id); if (A.assets.urls[id]) { URL.revokeObjectURL(A.assets.urls[id]); delete A.assets.urls[id]; } }
     }
     progress && progress(1);

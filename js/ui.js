@@ -33,7 +33,10 @@
       { l: 'גודל עמוד…', fn: () => openPage() },
       { sep: 1 },
       { l: 'הקטנת גודל הקובץ…', fn: () => A.openCompress() },
-      { l: 'גיליון חדש (איפוס)', fn: () => { if (confirm('לאפס את הגיליון ולמחוק את קווי העזר?')) { A.resetDoc(); A.fileHandle = null; } } },
+      { l: 'הוספת גיליון', k: 'Ctrl+Alt+N', fn: () => A.addSheet() },
+      { l: 'סקירת גיליונות', k: 'Ctrl+Alt+O', fn: () => A.openOverview() },
+      { l: 'תצוגת הגשה בתלת־מימד', k: 'Ctrl+Alt+3', fn: () => A.openShow3d() },
+      { l: 'איפוס הגיליון הנוכחי', fn: () => { if (confirm('לאפס את הגיליון הנוכחי ולמחוק את קווי העזר?')) A.resetDoc(); } },
       { l: 'ייצוא…', k: 'Ctrl+E', fn: () => A.openExport() }
     ],
     edit: [

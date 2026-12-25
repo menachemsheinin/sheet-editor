@@ -7,12 +7,13 @@
   A.on('doc', label); label();
 
   async function build() {
-    const ids = [...new Set((A.doc.items || []).flatMap(i => [i.asset, i.paint && i.paint.pa, i.paint && i.paint.ea, i.fx && i.fx.mask]).filter(Boolean))], recs = [], blobs = [];
+    A.sheets[A.cur].doc = A.doc;
+    const ids = A.assetIds(), recs = [], blobs = [];
     for (const id of ids) {
       const r = await A.assets.get(id); if (!r || !r.blob) continue;
       const { blob, ...meta } = r; recs.push({ id, size: blob.size, mime: blob.type, meta }); blobs.push(blob);
     }
-    const head = enc.encode(JSON.stringify({ v: 1, saved: new Date().toISOString(), doc: A.doc, assets: recs })), len = new Uint8Array(4);
+    const head = enc.encode(JSON.stringify({ v: 2, saved: new Date().toISOString(), doc: A.doc, sheets: A.sheets.map(s => ({ name: s.name, doc: s.doc })), cur: A.cur, elems: A.elems3d || [], assets: recs })), len = new Uint8Array(4);
     new DataView(len.buffer).setUint32(0, head.length);
     return new Blob([enc.encode(MAGIC), len, head, ...blobs], { type: 'application/octet-stream' });
   }
@@ -45,17 +46,19 @@
     const head = JSON.parse(dec.decode(u.slice(p0, p0 + hl)));
     let pos = p0 + hl; const assets = [];
     for (const a of head.assets) { assets.push({ id: a.id, rec: { ...a.meta, blob: new Blob([u.slice(pos, pos + a.size)], { type: a.mime }) } }); pos += a.size; }
-    return { doc: head.doc, assets };
+    return { doc: head.doc, sheets: head.sheets, cur: head.cur, elems: head.elems, assets };
   }
   async function openFile(file, handle) {
     try {
-      const { doc, assets } = await parse(file);
-      if ((A.doc.items || []).length && !confirm('פתיחת הקובץ תחליף את הגיליון הנוכחי. כדאי לשמור אותו קודם.\nלהמשיך?')) return;
+      const { doc, sheets, cur, elems, assets } = await parse(file);
+      if (A.sheets.some(s => (s.doc.items || []).length) && !confirm('פתיחת הקובץ תחליף את הפרויקט הנוכחי. כדאי לשמור אותו קודם.\nלהמשיך?')) return;
       for (const a of assets) { await A.assets.put(a.id, a.rec); if (A.assets.urls[a.id]) { URL.revokeObjectURL(A.assets.urls[a.id]); delete A.assets.urls[a.id]; } }
       await Promise.all(assets.map(a => A.assets.load(a.id)));
       A.pdfDocs = {};
       if (A.setSelNone) A.setSelNone();
-      A.loadDoc(doc); A.fit && A.fit();
+      if (sheets && sheets.length) A.loadProject(sheets.map(s => s.doc), sheets.map(s => s.name), cur); else A.loadProject([doc], ['גיליון 1'], 0);
+      A.elems3d = elems || []; A.saveElems && A.saveElems();
+      A.fit && A.fit();
       A.fileHandle = handle || null; rename(file.name);
       A.toast('נפתח: ' + file.name);
     } catch (e) { console.error(e); A.toast('הפתיחה נכשלה: ' + (e && e.message || e)); }

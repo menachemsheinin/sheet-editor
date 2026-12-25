@@ -26,10 +26,22 @@
 
   A.exportPdf = async (opt, progress) => {
     if (!L()) throw new Error('ספריית pdf-lib לא נטענה');
-    const P = L(), D = A.doc, H = D.h;
-    const out = await P.PDFDocument.create();
+    const P = L(), out = await P.PDFDocument.create(), srcCache = {}, imgCache = {}, notes = [];
+    const list = opt.sheets || [A.cur], keepDoc = A.doc;
+    A.swapping++;
+    try {
+      for (let si = 0; si < list.length; si++) {
+        A.doc = A.sheets[list[si]].doc;
+        await exportPage(P, out, srcCache, imgCache, notes, opt, (p, t) => progress && progress((si + p) / list.length, (list.length > 1 ? A.sheets[list[si]].name + ' · ' : '') + t));
+      }
+    } finally { A.doc = keepDoc; A.swapping--; }
+    progress && progress(1, 'שומר…');
+    out.setTitle(opt.title || 'גיליון'); out.setProducer('עורך גיליונות לאדריכלות');
+    return { bytes: await out.save(), notes };
+  };
+  async function exportPage(P, out, srcCache, imgCache, notes, opt, progress) {
+    const D = A.doc, H = D.h;
     const page = out.addPage([D.w * K, D.h * K]);
-    const srcCache = {}, imgCache = {}, notes = [];
     let gsN = 0, xoN = 0;
     const gs = (o, bm) => { const name = 'G' + (gsN++); return page.node.newExtGState(name, out.context.obj({ Type: 'ExtGState', ca: o, CA: o, BM: bm })); };  /* newExtGState מוסיף סיומת ייחודית לשם – חובה להשתמש בשם שהוחזר */
     const xo = ref => { const name = 'X' + (xoN++); return page.node.newXObject(name, ref); };
@@ -103,10 +115,7 @@
       ops.push(P.popGraphicsState());
       push(...ops);
     }
-    progress && progress(1, 'שומר…');
-    out.setTitle(opt.title || 'גיליון'); out.setProducer('עורך גיליונות לאדריכלות');
-    return { bytes: await out.save(), notes };
-  };
+  }
 
   /* ---------- ייצוא רסטר (JPG / PNG) בלוחות ---------- */
   const MAXSIDE = 16384, MAXMP = 150e6, TILE = 2048;
@@ -207,6 +216,7 @@
   const dlg = document.createElement('div'); dlg.className = 'modal'; dlg.id = 'mExp';
   dlg.innerHTML = `<div class="dlg" style="width:520px"><h3><span>ייצוא</span><span class="x" id="exClose">✕</span></h3><div class="bd">
     <div class="row"><label>פורמט</label><div class="seg" id="exFmt"><button data-f="pdf" class="on">PDF וקטורי</button><button data-f="jpg">JPG</button><button data-f="png">PNG</button></div></div>
+    <div class="row" id="exScopeRow"><label>גיליונות</label><div class="seg" id="exScope"><button data-s="cur" class="on">הנוכחי</button><button data-s="all">כל הגיליונות</button></div></div>
     <div class="row"><label>שם הקובץ</label><input id="exName" type="text" style="flex:1"></div>
     <div id="exRaster" style="display:none">
       <div class="row"><label>רזולוציה</label><div class="seg" id="exDpi"><button data-d="72">72</button><button data-d="150">150</button><button data-d="300" class="on">300</button><button data-d="600">600</button></div><input id="exDpiN" type="number" min="30" max="1200" style="width:72px;flex:none"><span class="u">dpi</span></div>
@@ -220,7 +230,7 @@
     <div id="exNotes" class="note" style="display:none;margin-top:10px"></div></div>
     <div class="ft"><button class="btn" id="exGo">ייצוא</button><button class="btn outline" id="exCancel">סגירה</button></div></div>`;
   document.body.appendChild(dlg);
-  const X = { fmt: 'pdf', dpi: 300, q: 0.92 };
+  const X = { fmt: 'pdf', dpi: 300, q: 0.92, scope: 'cur' };
   const close = () => dlg.classList.remove('open');
   $('exClose').onclick = $('exCancel').onclick = close;
   dlg.addEventListener('mousedown', e => { if (e.target === dlg) close(); });
@@ -234,6 +244,8 @@
     $('exFmt').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
     $('exRaster').style.display = ras ? 'block' : 'none'; $('exQRow').style.display = f === 'jpg' ? 'flex' : 'none';
     $('exNote').innerHTML = NOTES[f];
+    $('exScopeRow').style.display = A.sheets.length > 1 ? 'flex' : 'none';
+    $('exScope').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.s === X.scope));
     $('exDpi').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.d === X.dpi));
     $('exQ').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.q === X.q));
     if (document.activeElement !== $('exDpiN')) $('exDpiN').value = X.dpi;
@@ -244,22 +256,35 @@
     $('exGo').disabled = ras && bad;
   }
   $('exFmt').querySelectorAll('button').forEach(b => b.onclick = () => { X.fmt = b.dataset.f; if (X.fmt === 'png' && !$('exBg')._touched) $('exBg').checked = true; upd(); });
+  $('exScope').querySelectorAll('button').forEach(b => b.onclick = () => { X.scope = b.dataset.s; upd(); });
   $('exDpi').querySelectorAll('button').forEach(b => b.onclick = () => { X.dpi = +b.dataset.d; upd(); });
   $('exDpiN').oninput = e => { const v = +e.target.value; if (v >= 30 && v <= 1200) { X.dpi = v; upd(); } };
   $('exQ').querySelectorAll('button').forEach(b => b.onclick = () => { X.q = +b.dataset.q; upd(); });
   $('exBg').onchange = () => { $('exBg')._touched = true; };
   A.openExport = () => {
-    $('exName').value = 'גיליון-' + (A.doc.paper || 'A'); $('exProg').style.display = 'none'; $('exNotes').style.display = 'none'; dlg.classList.add('open'); upd();
+    X.scope = 'cur'; $('exName').value = A.sheets.length > 1 ? (A.fileName || 'פרויקט') : 'גיליון-' + (A.doc.paper || 'A'); $('exProg').style.display = 'none'; $('exNotes').style.display = 'none'; dlg.classList.add('open'); upd();
   };
   $('exGo').onclick = async () => {
     const go = $('exGo'); go.disabled = true; $('exProg').style.display = 'block'; $('exNotes').style.display = 'none';
     const prog = (p, t) => { $('exBar').style.width = Math.round(p * 100) + '%'; $('exTxt').textContent = t; };
     try {
       const base = ($('exName').value || 'גיליון').replace(/[\\/:*?"<>|]/g, '_'); let blob, ext, info = '', notes = [];
-      if (X.fmt === 'pdf') { const r = await A.exportPdf({ title: $('exName').value, background: $('exBg').checked }, prog); blob = new Blob([r.bytes], { type: 'application/pdf' }); ext = 'pdf'; notes = r.notes; }
-      else { const r = await A.exportRaster({ format: X.fmt, dpi: X.dpi, quality: X.q, background: $('exBg').checked }, prog); blob = r.blob; ext = X.fmt; info = ` · ${r.w}×${r.h} px`; }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = base + '.' + ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
-      prog(1, `הקובץ נוצר: ${base}.${ext} (${(blob.size / 1048576).toFixed(2)} MB${info})`);
+      const all = X.scope === 'all' && A.sheets.length > 1, idxs = all ? A.sheets.map((_, i) => i) : [A.cur];
+      const dl = (b, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000); };
+      if (X.fmt === 'pdf') { const r = await A.exportPdf({ title: $('exName').value, background: $('exBg').checked, sheets: idxs }, prog); blob = new Blob([r.bytes], { type: 'application/pdf' }); ext = 'pdf'; notes = r.notes; dl(blob, base + '.' + ext); prog(1, `הקובץ נוצר: ${base}.${ext} (${(blob.size / 1048576).toFixed(2)} MB${idxs.length > 1 ? ' · ' + idxs.length + ' עמודים' : ''})`); }
+      else {
+        const keepDoc = A.doc; let total = 0;
+        A.swapping++;
+        try {
+          for (let k = 0; k < idxs.length; k++) {
+            A.doc = A.sheets[idxs[k]].doc;
+            const r = await A.exportRaster({ format: X.fmt, dpi: X.dpi, quality: X.q, background: $('exBg').checked }, (p, t) => prog((k + p) / idxs.length, (idxs.length > 1 ? A.sheets[idxs[k]].name + ' · ' : '') + t));
+            const nm = idxs.length > 1 ? `${base}-${k + 1}` : base; dl(r.blob, nm + '.' + X.fmt); total += r.blob.size; info = ` · ${r.w}×${r.h} px`;
+            if (idxs.length > 1) await new Promise(r2 => setTimeout(r2, 400));
+          }
+        } finally { A.doc = keepDoc; A.swapping--; }
+        prog(1, idxs.length > 1 ? `${idxs.length} קבצים נוצרו (${(total / 1048576).toFixed(2)} MB)` : `הקובץ נוצר: ${base}.${X.fmt} (${(total / 1048576).toFixed(2)} MB${info})`);
+      }
       if (notes.length) { const nb = $('exNotes'); nb.style.display = 'block'; nb.innerHTML = '<b>הערות:</b><br>' + notes.join('<br>'); }
     } catch (e) { console.error(e); $('exTxt').textContent = 'שגיאה בייצוא: ' + (e && e.message || e); }
     upd();
