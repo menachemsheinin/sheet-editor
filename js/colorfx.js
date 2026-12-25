@@ -6,7 +6,7 @@
   const A = window.App;
   const hx = h => { h = (h || '#000000').replace('#', ''); return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0]; };
 
-  A.fxOn = it => { const f = it && it.fx; return !!(f && ((f.bri | 0) || (f.con | 0) || f.gray || f.inv || (f.mono && f.mono.on) || (f.key && f.key.on) || (f.rep && f.rep.length))); };
+  A.fxOn = it => { const f = it && it.fx; return !!(f && ((f.bri | 0) || (f.thk | 0) || (f.con | 0) || f.gray || f.inv || (f.mono && f.mono.on) || (f.key && f.key.on) || (f.rep && f.rep.length))); };
   const sigOf = f => JSON.stringify(f);
   A.editedOn = it => A.fxOn(it) || !!it.paint;
   /* ה-fx בפועל: בשרטוט PDF ב"צבע אחד" הצבע נכנס לעיבוד (כדי שהציור לא ייצבע במסנן התצוגה) */
@@ -61,6 +61,31 @@
       d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = a;
     }
   };
+  /* ---- הדגשת קווים: כל פיקסל לוקח את ה"דיו" החזק ביותר בסביבתו (חלון ריבועי, שני מעברים עם תור מונוטוני).
+     דיו = אטימות × כהות (או × בהירות במצב "קווים בהירים"). הרדיוס יחסי לגודל התמונה, כך שהמראה זהה בכל רזולוציה. ---- */
+  A.fxThick = (id, f) => {
+    const w = id.width, h = id.height, d = id.data, n = w * h, lv = f.thk | 0; if (lv <= 0 || n < 4) return;
+    const r = Math.max(1, Math.round(lv * Math.max(w, h) / 6000)), lt = !!f.light, sc = new Uint8Array(n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) { const y = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2]; sc[i] = (d[j + 3] / 255) * (lt ? y : 255 - y); }
+    const I1 = new Int32Array(n), dq = new Int32Array(Math.max(w, h) + 2);
+    for (let y = 0; y < h; y++) {
+      const row = y * w; let hd = 0, tl = 0;
+      for (let x = 0; x < w + r; x++) {
+        if (x < w) { while (tl > hd && sc[row + dq[tl - 1]] <= sc[row + x]) tl--; dq[tl++] = x; }
+        const c = x - r; if (c >= 0) { while (dq[hd] < c - r) hd++; I1[row + c] = row + dq[hd]; }
+      }
+    }
+    const I2 = new Int32Array(n);
+    for (let x = 0; x < w; x++) {
+      let hd = 0, tl = 0;
+      for (let y = 0; y < h + r; y++) {
+        if (y < h) { const v = sc[I1[y * w + x]]; while (tl > hd && sc[I1[dq[tl - 1] * w + x]] <= v) tl--; dq[tl++] = y; }
+        const c = y - r; if (c >= 0) { while (dq[hd] < c - r) hd++; I2[c * w + x] = I1[dq[hd] * w + x]; }
+      }
+    }
+    const src = new Uint8ClampedArray(d);
+    for (let i = 0; i < n; i++) { const k = I2[i]; if (k !== i && sc[k] > sc[i]) { const a = i * 4, b = k * 4; d[a] = src[b]; d[a + 1] = src[b + 1]; d[a + 2] = src[b + 2]; d[a + 3] = src[b + 3]; } }
+  };
   /* ---- הגבלת עריכת הצבע לאזור בחירה: f.mask = מזהה נכס PNG (אטום = האזור שעליו העריכה חלה) ---- */
   const maskCache = {};
   A.fxMaskGet = id => {
@@ -78,7 +103,7 @@
   A.fxCanvas = (cv, f) => {
     const x = cv.getContext('2d', { willReadFrequently: true }), m = f && f.mask && A.fxMaskGet(f.mask);
     let orig = null; if (m) { orig = document.createElement('canvas'); orig.width = cv.width; orig.height = cv.height; orig.getContext('2d').drawImage(cv, 0, 0); }
-    const id = x.getImageData(0, 0, cv.width, cv.height); A.fxData(id.data, f); x.putImageData(id, 0, 0);
+    const id = x.getImageData(0, 0, cv.width, cv.height); A.fxData(id.data, f); if (f.thk > 0) A.fxThick(id, f); x.putImageData(id, 0, 0);
     if (m) {   // בתוך האזור – התוצאה המעובדת; מחוצה לו – המקור
       x.globalCompositeOperation = 'destination-in'; x.drawImage(m, 0, 0, cv.width, cv.height);
       x.globalCompositeOperation = 'destination-over'; const o = orig.getContext('2d'); o.globalCompositeOperation = 'destination-out'; o.drawImage(m, 0, 0, cv.width, cv.height);
@@ -141,13 +166,15 @@
   };
 
   /* ---- לוח "עריכת צבע" ---- */
-  const DEF = () => ({ bri: 0, con: 0, gray: false, inv: false, mono: { on: false, color: '#000000' }, key: { on: false, tol: 12 }, rep: [] });
+  const DEF = () => ({ bri: 0, con: 0, thk: 0, light: false, gray: false, inv: false, mono: { on: false, color: '#000000' }, key: { on: false, tol: 12 }, rep: [] });
   const fxOf = it => { if (!it.fx) it.fx = DEF(); const f = it.fx; f.mono = f.mono || { on: false, color: '#000000' }; f.key = f.key || { on: false, tol: 12 }; f.rep = f.rep || []; return f; };
   A.fxEnsure = fxOf;
   const rng = (k, label, min, max) => `<div class="row fxr"><label>${label}</label><input type="range" data-fx="${k}" min="${min}" max="${max}" step="1"><b class="fxv" data-fv="${k}"></b></div>`;
   A.fxHtml = it => `<div class="pdbox" id="fxBox"><h4>עריכת צבע <span style="font-weight:normal;color:var(--mut)">· המקור לא משתנה</span></h4>
     <div class="row"><label>גוון</label><div class="seg"><button data-fxt="gray" title="שחור-לבן (גווני אפור)">שחור-לבן</button><button data-fxt="inv" title="היפוך צבעים (נגטיב)">היפוך</button></div></div>
     <div class="row"><label>צבע אחד</label><label class="chk"><input type="checkbox" data-fxc="mono"> קווים כהים בצבע:</label><input type="color" data-fxm="color"></div>
+    <div class="row fxr"><label title="מעבה קווים דקים בשרטוטים וסריקות">עובי קווים</label><input type="range" data-fx="thk" min="0" max="10" step="1"><b class="fxv" data-fv="thk"></b></div>
+    <div class="row"><label></label><label class="chk"><input type="checkbox" data-fxc="light"> קווים בהירים על רקע כהה</label></div>
     <div class="row"><label>רקע לבן</label><label class="chk"><input type="checkbox" data-fxc="key"> הסרה (שקוף)</label></div>
     <div class="row fxr" data-keyrow><label>רגישות</label><input type="range" data-fx="keytol" min="0" max="100" step="1"><b class="fxv" data-fv="keytol"></b></div>
     <div class="row"><label>החלפת צבע</label><button class="mini" data-fxa="add" title="הוספת החלפה: צבע מקורי ← צבע חדש או שקוף">＋ הוספה</button></div>
@@ -167,7 +194,7 @@
     const rerender = () => { $('#fxReps').innerHTML = repsHtml(fxOf(gi())); };
     const soft = () => {
       const f = fxOf(gi());
-      $('[data-fx="keytol"]').value = f.key.tol; $('[data-fv="keytol"]').textContent = f.key.tol;
+      $('[data-fx="thk"]').value = f.thk | 0; $('[data-fv="thk"]').textContent = f.thk | 0; $('[data-fxc="light"]').checked = !!f.light; $('[data-fx="keytol"]').value = f.key.tol; $('[data-fv="keytol"]').textContent = f.key.tol;
       $('[data-fxt="gray"]').classList.toggle('on', !!f.gray); $('[data-fxt="inv"]').classList.toggle('on', !!f.inv);
       $('[data-fxc="mono"]').checked = !!f.mono.on; $('[data-fxc="key"]').checked = !!f.key.on;
       if (document.activeElement !== $('[data-fxm="color"]')) $('[data-fxm="color"]').value = f.mono.color;
@@ -184,6 +211,7 @@
     root.addEventListener('input', e => {
       const t = e.target;
       if (t.dataset.fx === 'bri' || t.dataset.fx === 'con') edit(f => { f[t.dataset.fx] = +t.value; }, false);
+      else if (t.dataset.fx === 'thk') edit(f => { f.thk = +t.value; }, false);
       else if (t.dataset.fx === 'keytol') edit(f => { f.key.tol = +t.value; }, false);
       else if (t.dataset.fxm === 'color') edit(f => { f.mono.color = t.value; f.mono.on = true; }, false);
       else if (t.dataset.rf) {
@@ -195,6 +223,7 @@
       const t = e.target;
       if (t.dataset.fxc === 'mono') edit(f => { f.mono.on = t.checked; }, true);
       else if (t.dataset.fxc === 'key') edit(f => { f.key.on = t.checked; }, true);
+      else if (t.dataset.fxc === 'light') edit(f => { f.light = t.checked; }, true);
       else if (t.type === 'range' || t.type === 'color' || t.dataset.rf === 'none') { A.fxQuick = false; A.commit(); A.syncItems(); A.paintFxFinal && A.paintFxFinal(); }
     });
     root.addEventListener('click', async e => {

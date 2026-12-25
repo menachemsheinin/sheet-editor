@@ -334,7 +334,28 @@
     /* סרגל כלים */
     const bar = document.createElement('div'); bar.className = 's3t'; bar.style.display = 'none'; W.appendChild(bar);
     const TOOLS = [['sel', '↖', 'בחירה והזזה (גרירה על הרצפה, Shift = ציר). Ctrl+Shift+לחיצה = בחירת נקודה/קו/פאה בתוך אלמנט'], ['face', '⇕', 'משיכה/דחיפה (Push/Pull): גרירת פאה, ואז הקלדת גובה בתיבת המידות'], ['rect', '▭', 'מלבן: לחיצה על פינה ראשונה (רצפה או פאה), לחיצה שנייה או הקלדת רוחב,עומק + Enter'], ['circ', '⊙', 'עיגול: מרכז, ואז רדיוס בעכבר או בהקלדה. 24s = מספר צלעות'], ['draw', '✎', 'מצולע/קו: לחיצות על נקודות, הקלדת אורך + Enter לכל קטע. סגירה: חזרה לנקודה הראשונה, Enter ריק או לחיצה כפולה'], ['move', '⇄', 'הזזה: בחר אלמנט (או נקודות עם Ctrl+Shift), לחץ נקודת בסיס ואז יעד, או הקלד מרחק (או x,y,z). Ctrl בלחיצה האחרונה = העתק'], ['rot', '↻', 'סיבוב: מרכז, כיוון התחלה, זווית (או הקלד מעלות)'], ['scl', '⤢', 'קנה מידה: נקודת עוגן, נקודת ייחוס, יעד (או הקלד מקדם, או שלושה מקדמים x,y,z)'], ['off', '◫', 'קיזוז (Offset): לחץ על פאה, הזז פנימה/החוצה והקלד מרחק. נוצר משטח שאפשר לדחוף/למשוך'], ['fol', '⤳', 'Follow Me: בחר נתיב (Ctrl+Shift על קווים או פאה) ואז לחץ על משטח הפרופיל'], ['box', '▣', 'קובייה מוכנה'], ['cyl', '◯', 'גליל מוכן'], ['cone', '△', 'חרוט מוכן'], ['sph', '●', 'כדור מוכן']];
-    bar.innerHTML = TOOLS.map(t => `<button data-t="${t[0]}" title="${t[2]}">${t[1]}</button>`).join('') + '<hr><button id="tUndo" title="ביטול (Ctrl+Z)">↶</button><button id="tRedo" title="חזרה (Ctrl+Y)">↷</button>';
+    const svg = d => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    s3.icon = svg;
+    const IC = {
+      sel: ['בחירה', '<path d="M6 3l12 9-5.2 1.2L15.5 19l-2.6 1.1-2.7-5.7L6 17.5z" fill="currentColor" fill-opacity=".18"/>'],
+      face: ['משיכה', '<path d="M4 15l8 4 8-4v-4l-8 4-8-4z" fill="currentColor" fill-opacity=".18"/><path d="M12 14V3M8 7l4-4 4 4"/>'],
+      rect: ['מלבן', '<rect x="3.5" y="6" width="17" height="12" rx="1" fill="currentColor" fill-opacity=".18"/>'],
+      circ: ['עיגול', '<circle cx="12" cy="12" r="8" fill="currentColor" fill-opacity=".18"/><path d="M12 12h8"/>'],
+      draw: ['קו', '<path d="M4 18l5-9 5 6 6-9"/><circle cx="4" cy="18" r="1.4" fill="currentColor"/><circle cx="9" cy="9" r="1.4" fill="currentColor"/><circle cx="14" cy="15" r="1.4" fill="currentColor"/><circle cx="20" cy="6" r="1.4" fill="currentColor"/>'],
+      move: ['הזזה', '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'],
+      rot: ['סיבוב', '<path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 4v4h-4"/>'],
+      scl: ['גודל', '<rect x="3.5" y="11.5" width="9" height="9" rx="1" fill="currentColor" fill-opacity=".18"/><path d="M14 10l6-6M15 4h5v5"/>'],
+      off: ['קיזוז', '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><rect x="8" y="9" width="8" height="6" rx="1" fill="currentColor" fill-opacity=".18"/>'],
+      fol: ['נתיב', '<rect x="3" y="14" width="5" height="5" fill="currentColor" fill-opacity=".18"/><path d="M8 16.5h7a4 4 0 0 0 4-4V5M16 8l3-3 3 3"/>'],
+      box: ['קובייה', '<path d="M12 3l8 4v10l-8 4-8-4V7z" fill="currentColor" fill-opacity=".12"/><path d="M4 7l8 4 8-4M12 11v10"/>'],
+      cyl: ['גליל', '<ellipse cx="12" cy="6" rx="7" ry="3" fill="currentColor" fill-opacity=".18"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/>'],
+      cone: ['חרוט', '<path d="M12 3L4.5 17.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3z" fill="currentColor" fill-opacity=".12"/><ellipse cx="12" cy="17.5" rx="7.5" ry="3"/>'],
+      sph: ['כדור', '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".12"/><ellipse cx="12" cy="12" rx="8.5" ry="3.2"/><path d="M12 3.5c-3 2.5-3 14.5 0 17"/>'],
+      undo: ['ביטול', '<path d="M9 8H15a5 5 0 0 1 0 10H8"/><path d="M12 4L8 8l4 4"/>'],
+      redo: ['חזרה', '<path d="M15 8H9a5 5 0 0 0 0 10h7"/><path d="M12 4l4 4-4 4"/>']
+    };
+    const btnH = (id, title, extra) => `<button ${extra || ''} title="${title}">${svg(IC[id][1])}<span>${IC[id][0]}</span></button>`;
+    bar.innerHTML = TOOLS.map(t => btnH(t[0], t[2], `data-t="${t[0]}"`)).join('') + '<hr>' + btnH('undo', 'ביטול (Ctrl+Z)', 'id="tUndo"') + btnH('redo', 'חזרה (Ctrl+Y)', 'id="tRedo"');
     function setTool(t) { opRestore(E.dr); E.tool = t; E.pts = []; E.dr = null; E.last = null; vi.placeholder = ''; showSnap(null); if (t === 'rect' || t === 'circ' || t === 'draw') { E.sel = null; E.face = null; E.sub = []; showSel(); } prev.visible = false; hl.visible = false; bar.querySelectorAll('button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t)); W.querySelector('canvas').style.cursor = t === 'sel' || t === 'face' ? 'default' : 'crosshair'; draw(); }
     bar.querySelectorAll('button[data-t]').forEach(b => { b.onclick = () => setTool(b.dataset.t); });
     $('#tUndo').onclick = undo; $('#tRedo').onclick = redo;
@@ -347,7 +368,7 @@
       showSel();
     }
     $('#s3Edit').addEventListener('click', () => setMode(!!S.edit));
-    const hint = document.createElement('span'); hint.id = 's3H3'; hint.style.display = 'none'; hint.textContent = 'עריכה: ▭ ⊙ ✎ ציור על הרצפה/פאה עם הקלדת מידות (Enter), הצמדה לנקודות/קווים ולצירים (חצים = נעילת ציר) · ⇕ משיכה/דחיפה עם הקלדת גובה · ↖ גרירה = הזזה · Ctrl+Shift+לחיצה = בחירת נקודה/קו/פאה בתוך אלמנט (Alt = הוספה) ואז עיוות עם ה-Gumball · ◧ גרירת פאה = משיכה · F4 = Gumball · Delete = מחיקה · Ctrl+Z = ביטול · סיבוב מצלמה: כפתור אמצעי/ימני (Shift = הזזה)'; $('#s3H2').after(hint);
+    const hint = document.createElement('span'); hint.id = 's3H3'; hint.style.display = 'none'; hint.textContent = 'עריכה: מלבן / עיגול / קו = ציור על הרצפה או פאה, עם הקלדת מידות בתיבה (Enter), הצמדה לנקודות ולצירים (חצים = נעילת ציר) · משיכה = דחיפה/משיכת פאה והקלדת גובה (שלילי = חור) · הזזה / סיבוב / גודל = הקלדת ערך מדויק, Ctrl = העתקה · קיזוז ו-נתיב (Follow Me) · בחירה: Ctrl+Shift+לחיצה על נקודה/קו/פאה (Alt = הוספה) ואז עיוות עם הגמבל · נקודות כתומות על הגוף = העברת ציר הסיבוב של הגמבל · F4 = גמבל · Delete = מחיקה · Ctrl+Z = ביטול · סיבוב מצלמה: כפתור אמצעי/ימני (Shift = הזזה)'; $('#s3H2').after(hint);
 
     /* אינטראקציה עם הקנבס */
     let D = null;

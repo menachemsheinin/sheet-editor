@@ -112,7 +112,7 @@
 
     /* חיבור לשרשרת ה-hooks */
     const prev = S.hooks || {}, bar = W.querySelector('.s3t');
-    if (bar) { const b = document.createElement('button'); b.id = 'tGb'; b.className = 'on'; b.title = 'Gumball: הצגה / הסתרה (F4)'; b.textContent = '⌖'; bar.insertBefore(b, bar.querySelector('hr')); b.onclick = () => { st.on = !st.on; b.classList.toggle('on', st.on); s3.draw(); }; st.btn = b; }
+    if (bar) { const b = document.createElement('button'); b.id = 'tGb'; b.className = 'on'; b.title = 'Gumball: הצגה / הסתרה (F4)'; b.innerHTML = (s3.icon ? s3.icon('<circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/><path d="M18 6l-3 3" stroke="#e5483a"/>') : '⌖') + '<span>גמבל</span>'; bar.insertBefore(b, bar.querySelector('hr')); b.onclick = () => { st.on = !st.on; b.classList.toggle('on', st.on); s3.draw(); }; st.btn = b; }
     S.hooks = Object.assign({}, prev, {
       down(e, setRay, ray) {
         if (e.button === 0 && st.on) {

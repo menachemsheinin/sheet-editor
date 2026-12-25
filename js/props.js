@@ -164,7 +164,7 @@
   const isRaster = t => t.type === 'image' || t.type === 'pdf';
   const isLn = t => t.type === 'shape' && A.isLineKind && A.isLineKind(t.kind) && !(t.kind === 'path' && t.closed);
   function common(its, f) { const v = its.map(f); return v.every(x => x === v[0]) ? v[0] : undefined; }
-  const FX0 = () => ({ bri: 0, con: 0, gray: false, inv: false, mono: { on: false, color: '#000000' }, key: { on: false, tol: 12 }, rep: [] });
+  const FX0 = () => ({ bri: 0, con: 0, thk: 0, light: false, gray: false, inv: false, mono: { on: false, color: '#000000' }, key: { on: false, tol: 12 }, rep: [] });
   const fxOf = t => Object.assign(FX0(), t.fx || {});
   const RASTER_KEYS = ['cw', 'ch', 'rot', 'ox', 'oy'];
   const editable = () => A.selItems().filter(t => !A.isLocked(t));
@@ -182,6 +182,8 @@
       <div class="row">${chk('gray', 'שחור-לבן', F(f => !!f.gray))}${chk('inv', 'היפוך', F(f => !!f.inv))}</div>
       <div class="row">${chk('mono', 'צבע אחד', F(f => !!f.mono.on))}<input type="color" data-shfx="monoc" value="${mc === undefined ? '#000000' : mc}" style="flex:none;width:34px;padding:0;border:0;background:none"></div>
       <div class="row">${chk('key', 'הסרת רקע לבן', F(f => !!f.key.on))}</div>
+      <div class="row"><label title="מעבה קווים דקים בשרטוטים וסריקות">עובי קווים</label><input type="range" data-shfx="thk" min="0" max="10" step="1" value="${F(f => f.thk | 0) ?? 0}"></div>
+      <div class="row">${chk('light', 'קווים בהירים על כהה', F(f => !!f.light))}</div>
       <div class="btnrow"><button data-sh="fxreset">איפוס אפקטי צבע</button></div></div>`;
   }
   function multiHtml() {
@@ -236,6 +238,8 @@
         if (!isRaster(t)) return; const f = t.fx = fxOf(t);
         if (kf === 'bri') { if (!isNaN(n)) f.bri = Math.min(100, Math.max(-100, n)); }
         else if (kf === 'con') { if (!isNaN(n)) f.con = Math.min(100, Math.max(-100, n)); }
+        else if (kf === 'thk') { if (!isNaN(n)) f.thk = Math.min(10, Math.max(0, Math.round(n))); }
+        else if (kf === 'light') f.light = el.checked;
         else if (kf === 'gray') f.gray = el.checked; else if (kf === 'inv') f.inv = el.checked;
         else if (kf === 'mono') f.mono = Object.assign({}, f.mono, { on: el.checked });
         else if (kf === 'monoc') f.mono = { on: true, color: el.value };
